@@ -31,37 +31,37 @@ window.BOARD_CONFIG = {
       name: 'Presidents',
       gid: '210667265',
       visualColumns: 2,
-      rowsPerColumn: 18
+      rowsPerColumn: 22
     },
     {
       name: 'Life Members',
       gid: '1968356308',
       visualColumns: 2,
-      rowsPerColumn: 18
+      rowsPerColumn: 22
     },
     {
       name: 'Representatives',
       gid: '1088401897',
       visualColumns: 2,
-      rowsPerColumn: 20
+      rowsPerColumn: 22
     },
     {
       name: 'Batting Centuries',
       gid: '194649987',
       visualColumns: 3,
-      rowsPerColumn: 18
+      rowsPerColumn: 22
     },
     {
       name: 'Bowling Records',
       gid: '1721411826',
       visualColumns: 2, // 2 wider columns for long bowling figures
-      rowsPerColumn: 16
+      rowsPerColumn: 22
     },
     {
       name: 'Bowling Special Milestones',
       gid: '594350392',
       visualColumns: 2,
-      rowsPerColumn: 18
+      rowsPerColumn: 22
     }
   ],
 

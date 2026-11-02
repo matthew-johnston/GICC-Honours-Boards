@@ -27,7 +27,7 @@
       const sheetData = sheetsMap[tab.name] || { items: [] };
       const rawItems = sheetData.items || [];
       const visualColumns = tab.visualColumns || 2;
-      const rowsPerColumn = tab.rowsPerColumn || 18;
+      const rowsPerColumn = tab.rowsPerColumn || 22;
       const itemsPerPage = visualColumns * rowsPerColumn;
 
       if (rawItems.length === 0) {
@@ -99,21 +99,27 @@
   }
 
   /**
-   * Render virtual board content with balanced items across visual columns.
+   * Render virtual board content. Balances items evenly across the columns:
+   * e.g. 19 items across 2 cols -> 10 + 9
+   *      26 items across 2 cols -> 13 + 13
+   *      40 items across 2 cols -> 20 + 20
+   *      56 items across 3 cols -> 19 + 19 + 18
    */
   function renderBoardHtml(board) {
     const colCount = board.visualColumns;
+    const rowsPerCol = board.rowsPerColumn;
     const items = board.items;
 
-    // Distribute items evenly across the visual columns
+    // Distribute items evenly across the visual columns up to column capacity
     const columnsData = [];
+    let remainingItems = items.length;
     let itemIdx = 0;
     for (let c = 0; c < colCount; c++) {
       const remainingCols = colCount - c;
-      const remainingItems = items.length - itemIdx;
-      const countForThisCol = Math.ceil(remainingItems / remainingCols);
+      const countForThisCol = Math.min(rowsPerCol, Math.ceil(remainingItems / remainingCols));
       columnsData.push(items.slice(itemIdx, itemIdx + countForThisCol));
       itemIdx += countForThisCol;
+      remainingItems -= countForThisCol;
     }
 
     let columnsHtml = '';
