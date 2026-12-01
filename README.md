@@ -80,6 +80,7 @@ You can customize the board behavior by adding query parameters to the URL:
 - `?category=Life Members`: Starts directly on the Life Members board.
 - `?speed=20`: Changes rotation interval to 20 seconds (default is 15s).
 - `?pause=true`: Starts in paused mode.
+- `?controls=true`: Displays the on-screen Previous / Pause / Next navigation buttons (hidden by default for a clean TV plaque display).
 - `?dim=45`: Manually sets dimming overlay percentage (e.g. `?dim=45` = 45% dimming / 55% brightness).
 - `?nightdim=off`: Disables automatic sunset dimming entirely.
 - `?nighttest=night`: Previews the nighttime dimmed appearance.

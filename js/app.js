@@ -48,14 +48,22 @@
     newBoardEl.className = 'board-content-wrapper board-fade-in';
     newBoardEl.innerHTML = window.BoardRenderer.renderBoardHtml(board);
 
-    const oldBoardEl = stageEl.querySelector('.board-content-wrapper');
-    if (oldBoardEl) {
-      oldBoardEl.classList.remove('board-fade-in');
-      oldBoardEl.classList.add('board-fade-out');
+    // Clean up any existing boards to ensure no leftover text when rapidly switching
+    const existingBoards = Array.from(stageEl.querySelectorAll('.board-content-wrapper'));
+    if (existingBoards.length > 0) {
+      existingBoards.forEach((el, idx) => {
+        // If an older board is already fading out or not the latest one, purge immediately
+        if (idx < existingBoards.length - 1 || el.classList.contains('board-fade-out')) {
+          if (el.parentNode === stageEl) stageEl.removeChild(el);
+        } else {
+          el.classList.remove('board-fade-in');
+          el.classList.add('board-fade-out');
+          setTimeout(() => {
+            if (el.parentNode === stageEl) stageEl.removeChild(el);
+          }, 700);
+        }
+      });
       stageEl.appendChild(newBoardEl);
-      setTimeout(() => {
-        if (oldBoardEl.parentNode === stageEl) stageEl.removeChild(oldBoardEl);
-      }, 700);
     } else {
       stageEl.appendChild(newBoardEl);
     }
@@ -152,6 +160,17 @@
 
 
   function setupControls() {
+    const controlsNav = document.getElementById('tv-controls');
+    const params = new URLSearchParams(window.location.search);
+    // On-screen navigation controls only display when ?controls=true, ?controls=1, or ?controls is added
+    const showControls = params.get('controls') === 'true' ||
+                         params.get('controls') === '1' ||
+                         (params.has('controls') && params.get('controls') === '');
+
+    if (showControls && controlsNav) {
+      controlsNav.classList.add('controls-visible');
+    }
+
     window.addEventListener('keydown', (e) => {
       if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); nextBoard(); }
       else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); prevBoard(); }
@@ -160,6 +179,7 @@
 
     document.addEventListener('click', (e) => {
       if (e.target.closest('#pause-btn') || e.target.closest('.nav-arrow')) return;
+      if (!showControls) return;
       const x = e.clientX, w = window.innerWidth;
       if (x > w * 0.75) nextBoard();
       else if (x < w * 0.25) prevBoard();

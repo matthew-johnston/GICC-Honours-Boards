@@ -311,16 +311,24 @@ html, body {
   padding: 0 4px;
 }
 
-/* TV Remote Control On-Screen Overlay */
+/* TV Remote Control On-Screen Overlay (Only displayed when enabled via URL parameter ?controls=true) */
 .tv-controls {
   position: absolute;
   top: 36px;
   right: 48px;
-  display: flex;
+  display: none;
   gap: 6px;
-  opacity: 0;
+  opacity: 0.75;
   transition: opacity 0.3s ease;
   z-index: 100;
+}
+
+.tv-controls.controls-visible {
+  display: flex;
+}
+
+.tv-controls:hover {
+  opacity: 1 !important;
 }
 
 /* Hardware-Accelerated Night Dimmer Overlay (Google TV / 500-nit TV Safe) */
@@ -338,13 +346,6 @@ html, body {
   will-change: opacity;
 }
 
-.fullscreen-board:hover .tv-controls {
-  opacity: 0.65;
-}
-
-.tv-controls:hover {
-  opacity: 1 !important;
-}
 
 .nav-btn {
   background: rgba(30, 10, 2, 0.75);
