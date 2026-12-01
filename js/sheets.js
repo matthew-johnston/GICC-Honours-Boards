@@ -136,7 +136,12 @@
     const config = window.BOARD_CONFIG || { tabs: [] };
     const results = {};
 
-    const promises = config.tabs.map(async tab => {
+    const allTabsToFetch = [...config.tabs];
+    if (config.sponsors && config.sponsors.sheetGid) {
+      allTabsToFetch.push({ name: 'Sponsors', gid: config.sponsors.sheetGid });
+    }
+
+    const promises = allTabsToFetch.map(async tab => {
       try {
         const live = await fetchSheet(tab);
         results[tab.name] = live;

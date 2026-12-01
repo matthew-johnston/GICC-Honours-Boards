@@ -8,13 +8,133 @@
   let rotationTimer = null;
   let sheetsDataMap = {};
   let wakeLock = null;
+  let sponsorPairIndex = 0;
+  let previousBoardIndex = 0;
+  let boardChangeCounter = 0;
+
+  function getSponsorsList() {
+    const config = window.BOARD_CONFIG || {};
+    if (sheetsDataMap && sheetsDataMap['Sponsors'] && Array.isArray(sheetsDataMap['Sponsors'].items) && sheetsDataMap['Sponsors'].items.length > 0) {
+      return sheetsDataMap['Sponsors'].items.map(row => ({
+        name: row[0] || '',
+        logo: row[1] || ''
+      }));
+    }
+    return (config.sponsors && config.sponsors.list) || [];
+  }
+
+  function renderHeaderSponsorCard(sponsor) {
+    if (!sponsor) return '';
+    const name = window.BoardRenderer.escapeHtml(sponsor.name || '');
+    const logoUrl = sponsor.logo ? window.BoardRenderer.escapeHtml(sponsor.logo) : '';
+
+    const brandHtml = logoUrl
+      ? `<img src="${logoUrl}" alt="${name}" class="header-sponsor-logo">`
+      : `<span class="header-sponsor-name">${name}</span>`;
+
+    return `
+      <div class="header-sponsor-card sponsor-fade-in">
+        <div class="sponsor-brand-wrapper">
+          ${brandHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function updateHeaderSlot(slotEl, sponsorHtml, isInitial) {
+    if (!slotEl) return;
+    if (isInitial) {
+      slotEl.innerHTML = sponsorHtml;
+      return;
+    }
+
+    const oldCard = slotEl.querySelector('.header-sponsor-card');
+    if (!oldCard) {
+      slotEl.innerHTML = sponsorHtml;
+      return;
+    }
+
+    const tempWrap = document.createElement('div');
+    tempWrap.innerHTML = sponsorHtml;
+    const newCard = tempWrap.firstElementChild;
+    if (!newCard) return;
+
+    oldCard.classList.remove('sponsor-fade-in');
+    oldCard.classList.add('sponsor-fade-out');
+    slotEl.appendChild(newCard);
+
+    setTimeout(() => {
+      if (oldCard.parentNode === slotEl) slotEl.removeChild(oldCard);
+    }, 600);
+  }
+
+  function updateHeaderSponsors(isInitial) {
+    const config = window.BOARD_CONFIG || {};
+    if (!config.sponsors || config.sponsors.enabled === false) return;
+
+    const leftEl = document.getElementById('header-sponsor-left');
+    const rightEl = document.getElementById('header-sponsor-right');
+    if (!leftEl || !rightEl) return;
+
+    const sponsors = getSponsorsList();
+    if (!sponsors || sponsors.length === 0) {
+      leftEl.innerHTML = '';
+      rightEl.innerHTML = '';
+      return;
+    }
+
+    const leftSponsor = sponsors[sponsorPairIndex % sponsors.length];
+    const rightSponsor = sponsors.length > 1
+      ? sponsors[(sponsorPairIndex + 1) % sponsors.length]
+      : sponsors[0];
+
+    updateHeaderSlot(leftEl, renderHeaderSponsorCard(leftSponsor), isInitial);
+    updateHeaderSlot(rightEl, renderHeaderSponsorCard(rightSponsor), isInitial);
+  }
+
+  function checkSponsorRotation(newIndex) {
+    const config = window.BOARD_CONFIG || {};
+    if (!config.sponsors || config.sponsors.enabled === false) return;
+
+    const sponsors = getSponsorsList();
+    if (!sponsors || sponsors.length <= 2) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const paramRate = params.get('sponsorrate');
+    const freq = paramRate || (config.sponsors.headerRotationFrequency || 'fullCycle');
+
+    let shouldRotate = false;
+    if (freq === 'perBoard' || freq === '1') {
+      shouldRotate = true;
+    } else if (freq === 'fullCycle' || freq === 'cycle') {
+      // Rotate when a full loop of all boards is completed (i.e. wrapping to index 0 from the end)
+      if (newIndex === 0 && previousBoardIndex === virtualBoards.length - 1) {
+        shouldRotate = true;
+      }
+    } else {
+      const num = parseInt(freq, 10);
+      if (!isNaN(num) && num > 0) {
+        boardChangeCounter++;
+        if (boardChangeCounter >= num) {
+          boardChangeCounter = 0;
+          shouldRotate = true;
+        }
+      }
+    }
+
+    if (shouldRotate) {
+      sponsorPairIndex = (sponsorPairIndex + 2) % sponsors.length;
+      updateHeaderSponsors(false);
+    }
+  }
+
 
   const stageEl = document.getElementById('board-stage');
   const sublineTitleEl = document.getElementById('board-category-title');
   const pagePillEl = document.getElementById('board-page-pill');
 
   async function requestWakeLock() {
-    if ('wakeLock' in navigator) {
+    if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
       try {
         wakeLock = await navigator.wakeLock.request('screen');
         wakeLock.addEventListener('release', () => { wakeLock = null; });
@@ -30,7 +150,10 @@
 
   function showBoard(index) {
     if (!virtualBoards.length) return;
-    currentIndex = (index + virtualBoards.length) % virtualBoards.length;
+    const nextIdx = (index + virtualBoards.length) % virtualBoards.length;
+    checkSponsorRotation(nextIdx);
+    previousBoardIndex = currentIndex;
+    currentIndex = nextIdx;
     const board = virtualBoards[currentIndex];
 
     // Update centered straight subline header and page indicator pill
@@ -100,6 +223,7 @@
         virtualBoards = updatedBoards;
         if (currentIndex >= virtualBoards.length) currentIndex = 0;
       }
+      updateHeaderSponsors(false);
     } catch (err) {
       console.warn('Sync warning:', err);
     }
@@ -292,6 +416,7 @@
     });
 
     virtualBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
+    updateHeaderSponsors(true);
 
     // Support URL parameters: ?board=1, ?category=Presidents, ?speed=15, ?pause=true
     const params = new URLSearchParams(window.location.search);

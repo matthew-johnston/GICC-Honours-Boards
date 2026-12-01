@@ -21,6 +21,10 @@ Backed by a live **Google Sheet**, allowing designated committee members and vol
   - `Space` / `Enter` / `MediaPlayPause` / `P`: Pause / Resume auto-rotation.
 - **Screen Wake Lock**: Uses the Screen Wake Lock API to prevent the TV or kiosk browser from sleeping or dimming.
 - **Automatic Solar Sunset & Night Dimming**: Built specifically for bright 500-nit commercial displays (such as the Yealink MeetingDisplay 65" or Philips/Samsung commercial panels). Uses an astronomical solar equation for Green Island / Dunedin to smoothly transition down to comfortable evening luminance at sunset and restore 100% brightness at sunrise, using a zero-overhead hardware-composited layer designed for the Google TV Streamer 4K.
+- **Club Sponsor Recognition (Header & Dedicated Board)**:
+  - **Header Sponsor Plaques**: Flanks the club title on the left and right with gold-bordered mahogany plaques. Pairs smoothly cross-fade to the next sponsors after every full cycle of boards.
+  - **Dedicated Sponsors Board**: A showcase board in the rotation presenting club sponsors with gold bevels, brass rivets, and logos/gold typography.
+  - **Zero-Maintenance Sync**: Automatically synchronizes live from the `Sponsors` tab in Google Sheets.
 
 ---
 
@@ -37,6 +41,7 @@ The honours board is connected to the club's published Google Sheet:
    - `Batting Centuries`
    - `Bowling Records`
    - `Bowling Special Milestones`
+   - `Sponsors` (Columns: `Name, Logo`)
 2. **Row 1 is Column Descriptions (Ignored)**:
    - Row 1 contains headings (e.g. `Years,Name` or `Season,Player,Scores`). The application automatically discards Row 1 and never renders it on the board.
 3. **Columns Go Together**:
@@ -85,6 +90,7 @@ You can customize the board behavior by adding query parameters to the URL:
 - `?nightdim=off`: Disables automatic sunset dimming entirely.
 - `?nighttest=night`: Previews the nighttime dimmed appearance.
 - `?nighttest=day`: Previews the daylight appearance.
+- `?sponsorrate=1`: Rotates the header sponsor plaques on every board flip (default rotates once per full cycle).
 
 ---
 

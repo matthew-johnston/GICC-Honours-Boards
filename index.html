@@ -98,16 +98,22 @@
 
     <!-- Foreground Content Layer -->
     <div class="board-content-layer">
-      <!-- Centered Straight Gold Header (Club Name + Subline Board Name) -->
+      <!-- Centered Straight Gold Header with Flanking Sponsor Plaques -->
       <header class="board-header">
-        <h1 class="club-title">GREEN ISLAND CRICKET CLUB</h1>
-        <div class="header-gold-divider" aria-hidden="true">
-          <span class="divider-diamond">◆</span>
+        <aside class="header-sponsor-flank header-sponsor-left" id="header-sponsor-left" aria-label="Club Sponsor"></aside>
+
+        <div class="header-center-block">
+          <h1 class="club-title">GREEN ISLAND CRICKET CLUB</h1>
+          <div class="header-gold-divider" aria-hidden="true">
+            <span class="divider-diamond">◆</span>
+          </div>
+          <div class="subline-wrapper">
+            <h2 class="board-subline-title" id="board-category-title">PRESIDENTS</h2>
+            <span class="page-indicator-pill" id="board-page-pill" style="display: none;">PAGE 1 OF 1</span>
+          </div>
         </div>
-        <div class="subline-wrapper">
-          <h2 class="board-subline-title" id="board-category-title">PRESIDENTS</h2>
-          <span class="page-indicator-pill" id="board-page-pill" style="display: none;">PAGE 1 OF 1</span>
-        </div>
+
+        <aside class="header-sponsor-flank header-sponsor-right" id="header-sponsor-right" aria-label="Club Sponsor"></aside>
       </header>
 
       <!-- Dynamic Honours Board Stage (cross-faded every 15s) -->

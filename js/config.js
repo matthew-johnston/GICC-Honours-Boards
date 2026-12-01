@@ -37,6 +37,45 @@ window.BOARD_CONFIG = {
     twilightDurationMinutes: 30
   },
 
+  // Club Sponsors Configuration
+  // Displays rotating gold-bordered sponsor plaques in the header (left & right)
+  // and includes a dedicated "Our Proud Sponsors" showcase board in the rotation.
+  sponsors: {
+    enabled: true,
+    // Header sponsor rotation timing:
+    // 'fullCycle' = advances to the next pair after a full rotation through all honours boards
+    // 'perBoard'   = advances to the next pair every time a board flips (every 15s)
+    // Or set to a number (e.g. 2 = advance every 2 board flips)
+    headerRotationFrequency: 'fullCycle',
+
+    // Include dedicated full-screen Sponsors board in the rotation
+    showDedicatedBoard: true,
+    dedicatedBoardTitle: 'OUR PROUD SPONSORS',
+
+    // Google Sheet tab GID for Sponsors
+    sheetGid: '1088855600',
+
+    // Club Sponsors Directory (populated directly from the Google Sheet)
+    list: [
+      {
+        name: 'Moyles FreshChoice Green Island',
+        logo: ''
+      },
+      {
+        name: 'Team Robinson The Collective Realty',
+        logo: ''
+      },
+      {
+        name: 'Wright Plumbing and Drainage',
+        logo: ''
+      },
+      {
+        name: 'Village Green Cafe and Bar',
+        logo: ''
+      }
+    ]
+  },
+
   // Honours Board Tabs Configuration
   // Order here determines the presentation sequence in the rotation.
   tabs: [
@@ -81,6 +120,33 @@ window.BOARD_CONFIG = {
   // Pre-loaded initial / offline fallback data
   // Ensures immediate zero-delay display on TV startup or offline network
   initialData: {
+  "Sponsors": {
+    "name": "Sponsors",
+    "gid": "1088855600",
+    "header": [
+      "Name",
+      "Logo"
+    ],
+    "items": [
+      [
+        "Moyles FreshChoice Green Island",
+        ""
+      ],
+      [
+        "Team Robinson The Collective Realty",
+        ""
+      ],
+      [
+        "Wright Plumbing and Drainage",
+        ""
+      ],
+      [
+        "Village Green Cafe and Bar",
+        ""
+      ]
+    ]
+  },
+
   "Life Members": {
     "name": "Life Members",
     "gid": "1968356308",

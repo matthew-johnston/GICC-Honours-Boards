@@ -57,6 +57,26 @@
       }
     });
 
+    // Append Dedicated Sponsors Board if enabled in config
+    if (config.sponsors && config.sponsors.enabled && config.sponsors.showDedicatedBoard) {
+      const sponsorItems = (sheetsMap && sheetsMap['Sponsors'] && sheetsMap['Sponsors'].items && sheetsMap['Sponsors'].items.length > 0)
+        ? sheetsMap['Sponsors'].items.map(row => ({
+            name: row[0] || '',
+            logo: row[1] || ''
+          }))
+        : (config.sponsors.list || []);
+
+      virtualBoards.push({
+        categoryName: config.sponsors.dedicatedBoardTitle || 'OUR PROUD SPONSORS',
+        pageNumber: 1,
+        totalPages: 1,
+        visualColumns: 1,
+        rowsPerColumn: 1,
+        isSponsorsBoard: true,
+        items: sponsorItems
+      });
+    }
+
     return virtualBoards;
   }
 
@@ -99,6 +119,47 @@
   }
 
   /**
+   * Render an individual sponsor card plaque on the dedicated board.
+   */
+  function renderSponsorCardHtml(sponsor) {
+    const name = escapeHtml(sponsor.name || '');
+    const logoUrl = sponsor.logo ? escapeHtml(sponsor.logo) : '';
+
+    const contentHtml = logoUrl
+      ? `<div class="plaque-logo-container"><img src="${logoUrl}" alt="${name}" class="plaque-logo-img"></div>
+         <h3 class="plaque-sponsor-name" style="font-size: clamp(14px, 1.8vh, 24px); margin-top: 8px;">${name}</h3>`
+      : `<h3 class="plaque-sponsor-name">${name}</h3>`;
+
+    return `
+      <div class="sponsor-plaque-card">
+        <span class="plaque-rivet rivet-tl" aria-hidden="true"></span>
+        <span class="plaque-rivet rivet-tr" aria-hidden="true"></span>
+        <span class="plaque-rivet rivet-bl" aria-hidden="true"></span>
+        <span class="plaque-rivet rivet-br" aria-hidden="true"></span>
+        ${contentHtml}
+      </div>
+    `;
+  }
+
+  /**
+   * Render dedicated full-screen Sponsors Showcase Board.
+   */
+  function renderSponsorsBoardHtml(sponsors) {
+    if (!sponsors || sponsors.length === 0) {
+      return '<div class="sponsors-stage-container"><p style="text-align:center; color: var(--gold-highlight);">Proudly Supported by our Community Sponsors</p></div>';
+    }
+
+    return `
+      <div class="sponsors-stage-container">
+        <div class="sponsors-grid">
+          ${sponsors.map(renderSponsorCardHtml).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+
+  /**
    * Render virtual board content. Balances items evenly across the columns:
    * e.g. 19 items across 2 cols -> 10 + 9
    *      26 items across 2 cols -> 13 + 13
@@ -106,6 +167,11 @@
    *      56 items across 3 cols -> 19 + 19 + 18
    */
   function renderBoardHtml(board) {
+    if (board.isSponsorsBoard) {
+      return renderSponsorsBoardHtml(board.items);
+    }
+
+
     const colCount = board.visualColumns;
     const rowsPerCol = board.rowsPerColumn;
     const items = board.items;
