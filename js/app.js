@@ -97,6 +97,60 @@
     }
   }
 
+  // Solar calculation for sunrise and sunset (100% offline, astronomical formula)
+  function calculateSolarTimes(targetDate, lat, lng) {
+    const d2r = Math.PI / 180;
+    const r2d = 180 / Math.PI;
+
+    function calcSolarTime(dateObj, isSunrise) {
+      const startOfYear = new Date(Date.UTC(dateObj.getUTCFullYear(), 0, 1));
+      const dayOfYear = Math.floor((dateObj.getTime() - startOfYear.getTime()) / 86400000) + 1;
+      const lngHour = lng / 15;
+      const t = dayOfYear + ((isSunrise ? 6 : 18) - lngHour) / 24;
+      const M = (0.9856 * t) - 3.289;
+      let L = M + (1.916 * Math.sin(M * d2r)) + (0.020 * Math.sin(2 * M * d2r)) + 282.634;
+      L = ((L % 360) + 360) % 360;
+      let RA = r2d * Math.atan(0.91764 * Math.tan(L * d2r));
+      RA = ((RA % 360) + 360) % 360;
+      const Lquadrant = Math.floor(L / 90) * 90;
+      const RAquadrant = Math.floor(RA / 90) * 90;
+      RA = RA + (Lquadrant - RAquadrant);
+      const RAhours = RA / 15;
+      const sinDec = 0.39782 * Math.sin(L * d2r);
+      const cosDec = Math.cos(Math.asin(sinDec));
+      const zenith = 90.8333; // official sunrise/sunset
+      const cosH = (Math.cos(zenith * d2r) - (sinDec * Math.sin(lat * d2r))) / (cosDec * Math.cos(lat * d2r));
+      if (cosH > 1 || cosH < -1) return null;
+      const H = isSunrise ? (360 - r2d * Math.acos(cosH)) : (r2d * Math.acos(cosH));
+      const Hhours = H / 15;
+      let T = Hhours + RAhours - (0.06571 * t) - 6.622;
+      let UT = T - lngHour;
+      UT = ((UT % 24) + 24) % 24;
+      return UT;
+    }
+
+    const y = targetDate.getFullYear(), m = targetDate.getMonth(), d = targetDate.getDate();
+    const baseUtcMidnight = new Date(Date.UTC(y, m, d, 0, 0, 0));
+    const riseUT = calcSolarTime(baseUtcMidnight, true);
+    const setUT = calcSolarTime(baseUtcMidnight, false);
+    if (riseUT === null || setUT === null) return null;
+
+    const tzOffsetMinutes = targetDate.getTimezoneOffset();
+    let localRiseMinutes = (riseUT * 60) - tzOffsetMinutes;
+    while (localRiseMinutes < 0) localRiseMinutes += 1440;
+    while (localRiseMinutes >= 1440) localRiseMinutes -= 1440;
+
+    let localSetMinutes = (setUT * 60) - tzOffsetMinutes;
+    while (localSetMinutes < 0) localSetMinutes += 1440;
+    while (localSetMinutes >= 1440) localSetMinutes -= 1440;
+
+    return {
+      sunrise: new Date(y, m, d, Math.floor(localRiseMinutes / 60), Math.round(localRiseMinutes % 60)),
+      sunset: new Date(y, m, d, Math.floor(localSetMinutes / 60), Math.round(localSetMinutes % 60))
+    };
+  }
+
+
   function setupControls() {
     window.addEventListener('keydown', (e) => {
       if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); nextBoard(); }
@@ -119,11 +173,98 @@
     const prevBtn = document.getElementById('prev-btn');
     if (prevBtn) prevBtn.addEventListener('click', (e) => { e.stopPropagation(); prevBoard(); });
   }
+  // Hardware-composited twilight & night dimming manager
+  function setupNightDimming(config) {
+    const dimmerEl = document.getElementById('night-dimmer');
+    if (!dimmerEl) return;
+
+    const nightConfig = (config && config.nightDimming) || {};
+    if (nightConfig.enabled === false) return;
+
+    const lat = typeof nightConfig.latitude === 'number' ? nightConfig.latitude : -45.904;
+    const lng = typeof nightConfig.longitude === 'number' ? nightConfig.longitude : 170.434;
+    const maxDimOpacity = typeof nightConfig.maxDimOpacity === 'number' ? nightConfig.maxDimOpacity : 0.45;
+    const twilightMinutes = typeof nightConfig.twilightDurationMinutes === 'number' ? nightConfig.twilightDurationMinutes : 30;
+
+    // Support URL parameters: ?nightdim=off, ?dim=45, ?nighttest=night, ?nighttest=day
+    const params = new URLSearchParams(window.location.search);
+    const paramDim = params.get('dim');
+    const paramNightDim = params.get('nightdim');
+    const paramTest = params.get('nighttest');
+
+    if (paramNightDim === 'off' || paramDim === 'off') {
+      dimmerEl.style.opacity = '0';
+      console.log('[GICC Dimmer] Disabled via URL parameter.');
+      return;
+    }
+
+    if (paramDim !== null && !isNaN(parseFloat(paramDim))) {
+      const val = parseFloat(paramDim);
+      const fixedDim = val > 1 ? val / 100 : val;
+      const clamped = Math.min(Math.max(fixedDim, 0), 0.95);
+      dimmerEl.style.opacity = String(clamped);
+      console.log(`[GICC Dimmer] Fixed dimming override from URL: ${(clamped * 100).toFixed(0)}%`);
+      return;
+    }
+
+    if (paramTest === 'night') {
+      dimmerEl.style.opacity = String(maxDimOpacity);
+      console.log(`[GICC Dimmer] Test night mode active (${(maxDimOpacity * 100).toFixed(0)}% dim).`);
+      return;
+    }
+
+    if (paramTest === 'day') {
+      dimmerEl.style.opacity = '0';
+      console.log('[GICC Dimmer] Test day mode active (0% dim).');
+      return;
+    }
+
+    function updateDimmer() {
+      const now = new Date();
+      const times = calculateSolarTimes(now, lat, lng);
+      if (!times) return;
+
+      const nowMs = now.getTime();
+      const riseMs = times.sunrise.getTime();
+      const setMs = times.sunset.getTime();
+      const twilightMs = twilightMinutes * 60 * 1000;
+      let opacity = 0;
+
+      // Morning twilight: [sunrise - twilightMs, sunrise + twilightMs] -> fade from maxDim down to 0
+      if (nowMs >= riseMs - twilightMs && nowMs <= riseMs + twilightMs) {
+        const progress = (nowMs - (riseMs - twilightMs)) / (2 * twilightMs);
+        opacity = maxDimOpacity * (1 - progress);
+      }
+      // Daylight: [sunrise + twilightMs, sunset - twilightMs] -> 0 (100% full screen brightness)
+      else if (nowMs > riseMs + twilightMs && nowMs < setMs - twilightMs) {
+        opacity = 0;
+      }
+      // Evening twilight: [sunset - twilightMs, sunset + twilightMs] -> fade from 0 up to maxDim
+      else if (nowMs >= setMs - twilightMs && nowMs <= setMs + twilightMs) {
+        const progress = (nowMs - (setMs - twilightMs)) / (2 * twilightMs);
+        opacity = maxDimOpacity * progress;
+      }
+      // Nighttime: before morning twilight or after evening twilight -> maxDim
+      else {
+        opacity = maxDimOpacity;
+      }
+
+      opacity = Math.min(Math.max(opacity, 0), maxDimOpacity);
+      dimmerEl.style.opacity = opacity.toFixed(4);
+    }
+
+    updateDimmer();
+    // Advance dimming every 60 seconds with no frame drops
+    setInterval(updateDimmer, 60000);
+  }
+
+
 
   async function init() {
     setupControls();
     requestWakeLock();
     const config = window.BOARD_CONFIG || {};
+    setupNightDimming(config);
     sheetsDataMap = {};
     (config.tabs || []).forEach(tab => {
       const cached = window.SheetsService.getCachedSheet(tab);

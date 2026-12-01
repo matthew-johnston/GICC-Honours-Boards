@@ -20,6 +20,7 @@ Backed by a live **Google Sheet**, allowing designated committee members and vol
   - `Left Arrow` / `Up Arrow`: Jump to previous board.
   - `Space` / `Enter` / `MediaPlayPause` / `P`: Pause / Resume auto-rotation.
 - **Screen Wake Lock**: Uses the Screen Wake Lock API to prevent the TV or kiosk browser from sleeping or dimming.
+- **Automatic Solar Sunset & Night Dimming**: Built specifically for bright 500-nit commercial displays (such as the Yealink MeetingDisplay 65" or Philips/Samsung commercial panels). Uses an astronomical solar equation for Green Island / Dunedin to smoothly transition down to comfortable evening luminance at sunset and restore 100% brightness at sunrise, using a zero-overhead hardware-composited layer designed for the Google TV Streamer 4K.
 
 ---
 
@@ -79,6 +80,10 @@ You can customize the board behavior by adding query parameters to the URL:
 - `?category=Life Members`: Starts directly on the Life Members board.
 - `?speed=20`: Changes rotation interval to 20 seconds (default is 15s).
 - `?pause=true`: Starts in paused mode.
+- `?dim=45`: Manually sets dimming overlay percentage (e.g. `?dim=45` = 45% dimming / 55% brightness).
+- `?nightdim=off`: Disables automatic sunset dimming entirely.
+- `?nighttest=night`: Previews the nighttime dimmed appearance.
+- `?nighttest=day`: Previews the daylight appearance.
 
 ---
 

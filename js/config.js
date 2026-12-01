@@ -24,6 +24,19 @@ window.BOARD_CONFIG = {
   // Background refresh duration: 10 minutes
   backgroundSyncIntervalMs: 10 * 60 * 1000,
 
+  // Automatic Sunset & Night Dimming (for 500-nit Commercial Displays)
+  // Calculates exact solar sunset/sunrise for Green Island, Dunedin 365 days a year
+  nightDimming: {
+    enabled: true,
+    // Green Island Cricket Club (Sunnyvale, Dunedin, NZ) coordinates
+    latitude: -45.904,
+    longitude: 170.434,
+    // Maximum dimming overlay opacity at night (0.45 = ~55% effective luminance)
+    maxDimOpacity: 0.45,
+    // Twilight transition duration in minutes before and after sunset / sunrise (60 min total transition)
+    twilightDurationMinutes: 30
+  },
+
   // Honours Board Tabs Configuration
   // Order here determines the presentation sequence in the rotation.
   tabs: [

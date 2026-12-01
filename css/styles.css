@@ -323,6 +323,21 @@ html, body {
   z-index: 100;
 }
 
+/* Hardware-Accelerated Night Dimmer Overlay (Google TV / 500-nit TV Safe) */
+.night-dimmer-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #050200; /* Warm mahogany espresso black preserves rich timber tones */
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50; /* Above board content (z-index: 2), below TV controls (z-index: 100) */
+  transition: opacity 1.5s ease-in-out;
+  will-change: opacity;
+}
+
 .fullscreen-board:hover .tv-controls {
   opacity: 0.65;
 }
