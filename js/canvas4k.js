@@ -509,10 +509,49 @@
         ctx.restore();
       }
 
+      // Dynamically measure column widths for this visual column to prevent any text cut-offs
+      const sampleRow = colRows[0] || [];
+      const colFieldCount = sampleRow.length;
+
+      let c1Width = 0;
+      let c2Width = 0;
+
+      if (colFieldCount === 2) {
+        ctx.font = '600 34px "Montserrat", sans-serif';
+        let maxField0 = 0;
+        for (const row of colRows) {
+          if (row && row[0]) {
+            const w = ctx.measureText(String(row[0])).width;
+            if (w > maxField0) maxField0 = w;
+          }
+        }
+        // Left column sized with padding; minimum 220px, capped at 65% of colWidth
+        c1Width = Math.min(Math.max(maxField0 + 36, 220), colWidth * 0.65);
+      } else if (colFieldCount === 3) {
+        ctx.font = '600 33px "Montserrat", sans-serif';
+        let maxField0 = 0;
+        for (const row of colRows) {
+          if (row && row[0]) {
+            const w = ctx.measureText(String(row[0])).width;
+            if (w > maxField0) maxField0 = w;
+          }
+        }
+        c1Width = Math.min(Math.max(maxField0 + 36, 180), colWidth * 0.48);
+
+        ctx.font = '700 34px "Montserrat", sans-serif';
+        let maxField1 = 0;
+        for (const row of colRows) {
+          if (row && row[1]) {
+            const w = ctx.measureText(String(row[1])).width;
+            if (w > maxField1) maxField1 = w;
+          }
+        }
+        c2Width = maxField1;
+      }
+
       for (let r = 0; r < colRows.length; r++) {
         const row = colRows[r];
         const rowY = stageTop + r * rowHeight + rowHeight * 0.65;
-        const colFieldCount = row.length;
 
         ctx.save();
         ctx.shadowColor = palette.textShadow;
@@ -528,42 +567,44 @@
           const text = fitText(ctx, row[0], colWidth - 40);
           ctx.fillText(text, colX + colWidth / 2, rowY);
         } else if (colFieldCount === 2) {
-          const dateWidth = Math.min(colWidth * 0.35, 420);
-          const nameWidth = colWidth - dateWidth - 30;
+          const nameWidth = colWidth - c1Width - 25;
 
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.font = '600 34px "Montserrat", sans-serif';
           ctx.fillStyle = palette.goldMuted;
-          const leftText = fitText(ctx, row[0], dateWidth);
+          const leftText = fitText(ctx, row[0], c1Width - 10);
           ctx.fillText(leftText, colX + 10, rowY);
 
           ctx.font = '700 35px "Montserrat", sans-serif';
           ctx.fillStyle = palette.goldSolid;
           const rightText = fitText(ctx, row[1], nameWidth);
-          ctx.fillText(rightText, colX + dateWidth + 25, rowY);
+          ctx.fillText(rightText, colX + c1Width + 15, rowY);
         } else if (colFieldCount === 3) {
-          const c1Width = Math.min(colWidth * 0.22, 280);
-          const c3Width = Math.min(colWidth * 0.40, 520);
-          const c2Width = colWidth - c1Width - c3Width - 40;
-
+          // Col 1: left aligned (season / milestone category)
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.font = '600 33px "Montserrat", sans-serif';
           ctx.fillStyle = palette.goldMuted;
-          const c1Text = fitText(ctx, row[0], c1Width);
+          const c1Text = fitText(ctx, row[0], c1Width - 10);
           ctx.fillText(c1Text, colX + 10, rowY);
 
-          ctx.font = '700 34px "Montserrat", sans-serif';
-          ctx.fillStyle = palette.goldSolid;
-          const c2Text = fitText(ctx, row[1], c2Width);
-          ctx.fillText(c2Text, colX + c1Width + 20, rowY);
-
+          // Col 3: right aligned at column edge (scores / player figures / player name)
           ctx.textAlign = 'right';
           ctx.font = '700 34px "Montserrat", sans-serif';
           ctx.fillStyle = palette.goldHighlight;
-          const c3Text = fitText(ctx, row[2], c3Width);
+          const c3Available = colWidth - c1Width - c2Width - 40;
+          const c3Text = fitText(ctx, row[2], Math.max(c3Available, colWidth * 0.45));
           ctx.fillText(c3Text, colX + colWidth - 10, rowY);
+
+          // Col 2: middle field left aligned after Col 1
+          ctx.textAlign = 'left';
+          ctx.font = '700 34px "Montserrat", sans-serif';
+          ctx.fillStyle = palette.goldSolid;
+          const actualC3Width = ctx.measureText(c3Text).width;
+          const c2Available = colWidth - c1Width - actualC3Width - 50;
+          const c2Text = fitText(ctx, row[1], Math.max(c2Available, 150));
+          ctx.fillText(c2Text, colX + c1Width + 15, rowY);
         } else {
           const fieldW = (colWidth - 20) / colFieldCount;
           ctx.textAlign = 'left';
