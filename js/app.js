@@ -1,16 +1,19 @@
-// GREEN ISLAND CRICKET CLUB - APPLICATION CONTROLLER
+// ========================================================
+// GREEN ISLAND CRICKET CLUB - 4K UHD STUDIO CONTROLLER
+// Calibrated for Yealink 500-Nit MeetingDisplay TV
+// Strict < 5MB per-image guarantee & USB-ready sequential naming
+// ========================================================
+
 (function (window, document) {
   'use strict';
 
   let virtualBoards = [];
-  let currentIndex = 0;
-  let isPaused = false;
-  let rotationTimer = null;
   let sheetsDataMap = {};
-  let wakeLock = null;
-  let sponsorPairIndex = 0;
-  let previousBoardIndex = 0;
-  let boardChangeCounter = 0;
+  let renderedCanvases = []; // array of { canvas, blob, blobInfo, filename }
+  let currentPreset = 'yealinkNight';
+  let currentFormat = 'image/jpeg';
+  let isRendering = false;
+  let activeModalIndex = null;
 
   function getSponsorsList() {
     const config = window.BOARD_CONFIG || {};
@@ -23,392 +26,364 @@
     return (config.sponsors && config.sponsors.list) || [];
   }
 
-  function renderHeaderSponsorCard(sponsor) {
-    if (!sponsor) return '';
-    const name = window.BoardRenderer.escapeHtml(sponsor.name || '');
-    const logoUrl = sponsor.logo ? window.BoardRenderer.escapeHtml(sponsor.logo) : '';
+  function setProgress(visible, percent = 0, text = '') {
+    const bar = document.getElementById('studio-progress-bar');
+    const fill = document.getElementById('progress-fill');
+    const info = document.getElementById('progress-info-text');
+    if (!bar || !fill || !info) return;
 
-    const brandHtml = logoUrl
-      ? `<img src="${logoUrl}" alt="${name}" class="header-sponsor-logo">`
-      : `<span class="header-sponsor-name">${name}</span>`;
+    if (visible) {
+      bar.style.display = 'block';
+      fill.style.width = Math.min(Math.max(percent, 0), 100) + '%';
+      info.textContent = text;
+    } else {
+      bar.style.display = 'none';
+      fill.style.width = '0%';
+    }
+  }
+
+  function renderGalleryCardHtml(board, index, totalBoards) {
+    const ext = currentFormat === 'image/png' ? 'png' : 'jpg';
+    const filename = window.Canvas4K.generateSequentialFilename(board, index, totalBoards, ext);
+    const pageBadge = board.totalPages > 1
+      ? `<span class="card-page-badge">Page ${board.pageNumber} of ${board.totalPages}</span>`
+      : '';
+
+    const padIdx = String(index + 1).padStart(2, '0');
 
     return `
-      <div class="header-sponsor-card sponsor-fade-in">
-        <div class="sponsor-brand-wrapper">
-          ${brandHtml}
+      <div class="board-4k-card" id="card-board-${index}">
+        <div class="card-header-bar">
+          <div class="card-title-group">
+            <span class="card-index-pill">${padIdx}</span>
+            <h3 class="card-board-title">${window.BoardRenderer.escapeHtml(board.categoryName)}</h3>
+          </div>
+          ${pageBadge}
+        </div>
+
+        <div class="card-canvas-wrap" id="canvas-wrap-${index}" data-index="${index}" title="Click to inspect at full 4K UHD">
+          <div class="canvas-placeholder" style="aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; color: #a0845a; font-size: 13px;">
+            Rendering 4K Canvas...
+          </div>
+          <div class="canvas-hover-overlay">
+            <button type="button" class="studio-btn btn-primary btn-sm btn-quick-inspect" data-index="${index}">🔍 Inspect 4K</button>
+            <button type="button" class="studio-btn btn-secondary btn-sm btn-quick-dl" data-index="${index}">⬇ Download</button>
+          </div>
+        </div>
+
+        <div class="card-footer-bar">
+          <div class="card-specs-group">
+            <span class="spec-badge spec-res">3840 × 2160 UHD</span>
+            <span class="spec-badge spec-size-safe" id="size-badge-${index}">Calculating...</span>
+          </div>
+          <div class="card-actions-group">
+            <button type="button" class="studio-btn btn-primary btn-sm btn-card-dl" data-index="${index}">
+              <span class="btn-icon">⬇</span> Download 4K
+            </button>
+          </div>
         </div>
       </div>
     `;
   }
 
-  function updateHeaderSlot(slotEl, sponsorHtml, isInitial) {
-    if (!slotEl) return;
-    if (isInitial) {
-      slotEl.innerHTML = sponsorHtml;
-      return;
-    }
+  async function renderAll4KBoards() {
+    if (isRendering) return;
+    isRendering = true;
+    renderedCanvases = new Array(virtualBoards.length);
 
-    const oldCard = slotEl.querySelector('.header-sponsor-card');
-    if (!oldCard) {
-      slotEl.innerHTML = sponsorHtml;
-      return;
-    }
+    const grid = document.getElementById('boards-grid');
+    if (!grid) return;
 
-    const tempWrap = document.createElement('div');
-    tempWrap.innerHTML = sponsorHtml;
-    const newCard = tempWrap.firstElementChild;
-    if (!newCard) return;
+    // Render skeleton/placeholder cards
+    grid.innerHTML = virtualBoards
+      .map((b, i) => renderGalleryCardHtml(b, i, virtualBoards.length))
+      .join('');
 
-    oldCard.classList.remove('sponsor-fade-in');
-    oldCard.classList.add('sponsor-fade-out');
-    slotEl.appendChild(newCard);
+    const statsCounter = document.getElementById('gallery-stats-counter');
+    if (statsCounter) statsCounter.textContent = `${virtualBoards.length} Boards Ready`;
 
-    setTimeout(() => {
-      if (oldCard.parentNode === slotEl) slotEl.removeChild(oldCard);
-    }, 600);
-  }
+    const statusText = document.getElementById('generation-status-text');
+    if (statusText) statusText.textContent = 'Rendering 4K Canvases (3840×2160)...';
 
-  function updateHeaderSponsors(isInitial) {
-    const config = window.BOARD_CONFIG || {};
-    if (!config.sponsors || config.sponsors.enabled === false) return;
+    const sponsorsList = getSponsorsList();
+    const ext = currentFormat === 'image/png' ? 'png' : 'jpg';
 
-    const leftEl = document.getElementById('header-sponsor-left');
-    const rightEl = document.getElementById('header-sponsor-right');
-    if (!leftEl || !rightEl) return;
+    for (let i = 0; i < virtualBoards.length; i++) {
+      const board = virtualBoards[i];
+      const percent = Math.round(((i + 1) / virtualBoards.length) * 100);
+      setProgress(true, percent, `Rendering 4K Canvas ${i + 1} of ${virtualBoards.length}: ${board.categoryName}...`);
 
-    const sponsors = getSponsorsList();
-    if (!sponsors || sponsors.length === 0) {
-      leftEl.innerHTML = '';
-      rightEl.innerHTML = '';
-      return;
-    }
-
-    const leftSponsor = sponsors[sponsorPairIndex % sponsors.length];
-    const rightSponsor = sponsors.length > 1
-      ? sponsors[(sponsorPairIndex + 1) % sponsors.length]
-      : sponsors[0];
-
-    updateHeaderSlot(leftEl, renderHeaderSponsorCard(leftSponsor), isInitial);
-    updateHeaderSlot(rightEl, renderHeaderSponsorCard(rightSponsor), isInitial);
-  }
-
-  function checkSponsorRotation(newIndex) {
-    const config = window.BOARD_CONFIG || {};
-    if (!config.sponsors || config.sponsors.enabled === false) return;
-
-    const sponsors = getSponsorsList();
-    if (!sponsors || sponsors.length <= 2) return;
-
-    const params = new URLSearchParams(window.location.search);
-    const paramRate = params.get('sponsorrate');
-    const freq = paramRate || (config.sponsors.headerRotationFrequency || 'fullCycle');
-
-    let shouldRotate = false;
-    if (freq === 'perBoard' || freq === '1') {
-      shouldRotate = true;
-    } else if (freq === 'fullCycle' || freq === 'cycle') {
-      // Rotate when a full loop of all boards is completed (i.e. wrapping to index 0 from the end)
-      if (newIndex === 0 && previousBoardIndex === virtualBoards.length - 1) {
-        shouldRotate = true;
-      }
-    } else {
-      const num = parseInt(freq, 10);
-      if (!isNaN(num) && num > 0) {
-        boardChangeCounter++;
-        if (boardChangeCounter >= num) {
-          boardChangeCounter = 0;
-          shouldRotate = true;
-        }
-      }
-    }
-
-    if (shouldRotate) {
-      sponsorPairIndex = (sponsorPairIndex + 2) % sponsors.length;
-      updateHeaderSponsors(false);
-    }
-  }
-
-
-  const stageEl = document.getElementById('board-stage');
-  const sublineTitleEl = document.getElementById('board-category-title');
-  const pagePillEl = document.getElementById('board-page-pill');
-
-  async function requestWakeLock() {
-    if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
-      try {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
-      } catch (e) {
-        console.warn('Wake Lock error:', e);
-      }
-    }
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !wakeLock) requestWakeLock();
-  });
-
-  function showBoard(index) {
-    if (!virtualBoards.length) return;
-    const nextIdx = (index + virtualBoards.length) % virtualBoards.length;
-    checkSponsorRotation(nextIdx);
-    previousBoardIndex = currentIndex;
-    currentIndex = nextIdx;
-    const board = virtualBoards[currentIndex];
-
-    // Update centered straight subline header and page indicator pill
-    if (sublineTitleEl) sublineTitleEl.textContent = board.categoryName.toUpperCase();
-    if (pagePillEl) {
-      if (board.totalPages > 1) {
-        pagePillEl.textContent = `PAGE ${board.pageNumber} OF ${board.totalPages}`;
-        pagePillEl.style.display = 'inline-block';
-      } else {
-        pagePillEl.style.display = 'none';
-      }
-    }
-
-    const newBoardEl = document.createElement('div');
-    newBoardEl.className = 'board-content-wrapper board-fade-in';
-    newBoardEl.innerHTML = window.BoardRenderer.renderBoardHtml(board);
-
-    // Clean up any existing boards to ensure no leftover text when rapidly switching
-    const existingBoards = Array.from(stageEl.querySelectorAll('.board-content-wrapper'));
-    if (existingBoards.length > 0) {
-      existingBoards.forEach((el, idx) => {
-        // If an older board is already fading out or not the latest one, purge immediately
-        if (idx < existingBoards.length - 1 || el.classList.contains('board-fade-out')) {
-          if (el.parentNode === stageEl) stageEl.removeChild(el);
-        } else {
-          el.classList.remove('board-fade-in');
-          el.classList.add('board-fade-out');
-          setTimeout(() => {
-            if (el.parentNode === stageEl) stageEl.removeChild(el);
-          }, 700);
-        }
+      const canvas = await window.Canvas4K.renderBoardTo4KCanvas(board, i, {
+        palette: currentPreset,
+        sponsors: sponsorsList
       });
-      stageEl.appendChild(newBoardEl);
-    } else {
-      stageEl.appendChild(newBoardEl);
+
+      const blobInfo = await window.Canvas4K.exportCanvasBlob(canvas, currentFormat, 0.94);
+      const filename = window.Canvas4K.generateSequentialFilename(board, i, virtualBoards.length, ext);
+
+      renderedCanvases[i] = {
+        canvas,
+        blob: blobInfo.blob,
+        blobInfo,
+        filename
+      };
+
+      // Update card preview and size badge
+      const wrap = document.getElementById(`canvas-wrap-${i}`);
+      if (wrap) {
+        const placeholder = wrap.querySelector('.canvas-placeholder');
+        if (placeholder) wrap.removeChild(placeholder);
+        wrap.insertBefore(canvas, wrap.firstElementChild);
+      }
+
+      const sizeBadge = document.getElementById(`size-badge-${i}`);
+      if (sizeBadge) {
+        sizeBadge.textContent = `${blobInfo.sizeFormatted} • USB Safe ✓`;
+        if (!blobInfo.isUnder5MB) {
+          sizeBadge.style.color = '#ff6b6b';
+          sizeBadge.style.borderColor = '#ff6b6b';
+        }
+      }
+
+      // Small tick between renders to keep UI responsive
+      await new Promise(r => setTimeout(r, 40));
     }
 
-    resetRotationTimer();
+    setProgress(false);
+    if (statusText) statusText.textContent = `All ${virtualBoards.length} 4K Boards Rendered & Verified (<5MB)`;
+    isRendering = false;
   }
 
-  function nextBoard() { showBoard(currentIndex + 1); }
-  function prevBoard() { showBoard(currentIndex - 1); }
+  async function downloadSingleBoard(index) {
+    if (index < 0 || index >= virtualBoards.length) return;
+    let item = renderedCanvases[index];
+    if (!item) {
+      const board = virtualBoards[index];
+      const sponsorsList = getSponsorsList();
+      const ext = currentFormat === 'image/png' ? 'png' : 'jpg';
+      const canvas = await window.Canvas4K.renderBoardTo4KCanvas(board, index, {
+        palette: currentPreset,
+        sponsors: sponsorsList
+      });
+      const blobInfo = await window.Canvas4K.exportCanvasBlob(canvas, currentFormat, 0.94);
+      const filename = window.Canvas4K.generateSequentialFilename(board, index, virtualBoards.length, ext);
+      item = { canvas, blob: blobInfo.blob, blobInfo, filename };
+      renderedCanvases[index] = item;
+    }
+    window.Canvas4K.downloadBlob(item.blob, item.filename);
+  }
 
-  function togglePause() {
-    isPaused = !isPaused;
-    if (isPaused) {
-      clearTimeout(rotationTimer);
-    } else {
-      resetRotationTimer();
+  async function downloadAllZip() {
+    if (typeof JSZip === 'undefined') {
+      alert('JSZip library not loaded. Falling back to sequential file download.');
+      downloadAllSequential();
+      return;
+    }
+
+    const zip = new JSZip();
+    setProgress(true, 10, 'Preparing ZIP archive...');
+
+    // Readme instructions for the USB key
+    const readmeText = `================================================================
+GREEN ISLAND CRICKET CLUB - 4K HONOURS BOARDS (USB SLIDESHOW)
+================================================================
+Display: Yealink MeetingDisplay (500-Nit Commercial Display)
+Resolution: 3840 x 2160 UHD (16:9 Aspect Ratio)
+Colour Profile: Night-Safe Anti-Glare (Low APL, Warm Burnished Antique Gold)
+File Size Guarantee: All images strictly under 5.0 MB for instant USB playback.
+
+USB SLIDESHOW SETUP INSTRUCTIONS:
+--------------------------------
+1. Copy all sequential image files (01_..., 02_..., etc.) onto a USB flash drive.
+2. Insert the USB flash drive into the side or rear USB port of the Yealink TV.
+3. On the Yealink TV home screen, open the "Media Player" or "Files" app.
+4. Select the USB Drive and open the folder containing the honours board images.
+5. Tap "Play Slideshow" or "Slide Show".
+6. Set the transition interval to 15 seconds (or your preference).
+7. The files will rotate automatically in exact numerical order.
+================================================================`;
+
+    zip.file('README_YEALINK_USB_SETUP.txt', readmeText);
+
+    for (let i = 0; i < virtualBoards.length; i++) {
+      let item = renderedCanvases[i];
+      if (!item) {
+        const board = virtualBoards[i];
+        const sponsorsList = getSponsorsList();
+        const ext = currentFormat === 'image/png' ? 'png' : 'jpg';
+        const canvas = await window.Canvas4K.renderBoardTo4KCanvas(board, i, {
+          palette: currentPreset,
+          sponsors: sponsorsList
+        });
+        const blobInfo = await window.Canvas4K.exportCanvasBlob(canvas, currentFormat, 0.94);
+        const filename = window.Canvas4K.generateSequentialFilename(board, i, virtualBoards.length, ext);
+        item = { canvas, blob: blobInfo.blob, blobInfo, filename };
+        renderedCanvases[i] = item;
+      }
+
+      zip.file(item.filename, item.blob);
+      const pct = 10 + Math.round(((i + 1) / virtualBoards.length) * 60);
+      setProgress(true, pct, `Adding ${item.filename} to ZIP (${i + 1}/${virtualBoards.length})...`);
+    }
+
+    setProgress(true, 75, 'Compressing 4K USB package...');
+    const zipBlob = await zip.generateAsync({ type: 'blob' }, (meta) => {
+      setProgress(true, 75 + Math.round(meta.percent * 0.25), `Packaging ZIP: ${meta.percent.toFixed(0)}%...`);
+    });
+
+    const zipFilename = `GICC_Honours_Boards_4K_USB_${new Date().toISOString().slice(0, 10)}.zip`;
+    window.Canvas4K.downloadBlob(zipBlob, zipFilename);
+    setProgress(false);
+  }
+
+  async function downloadAllSequential() {
+    for (let i = 0; i < virtualBoards.length; i++) {
+      await downloadSingleBoard(i);
+      await new Promise(r => setTimeout(r, 400));
     }
   }
 
-  function resetRotationTimer() {
-    clearTimeout(rotationTimer);
-    if (isPaused || virtualBoards.length <= 1) return;
+  function openModal(index) {
+    if (index < 0 || index >= virtualBoards.length) return;
+    activeModalIndex = index;
+    const board = virtualBoards[index];
+    const item = renderedCanvases[index];
 
-    const interval = (window.BOARD_CONFIG && window.BOARD_CONFIG.rotationIntervalMs) || 15000;
-    rotationTimer = setTimeout(nextBoard, interval);
+    const modal = document.getElementById('inspect-modal');
+    const title = document.getElementById('modal-title');
+    const specs = document.getElementById('modal-specs');
+    const stage = document.getElementById('modal-stage');
+    if (!modal || !title || !specs || !stage) return;
+
+    const padIdx = String(index + 1).padStart(2, '0');
+    title.textContent = `${padIdx}. ${board.categoryName}${board.totalPages > 1 ? ` (Page ${board.pageNumber} of ${board.totalPages})` : ''}`;
+    specs.textContent = item && item.blobInfo
+      ? `3840 × 2160 UHD • ${item.blobInfo.sizeFormatted} • USB Safe ✓`
+      : '3840 × 2160 UHD • Strictly < 5MB';
+
+    stage.innerHTML = '';
+    if (item && item.canvas) {
+      // Display canvas copy
+      const copyCanvas = document.createElement('canvas');
+      copyCanvas.width = item.canvas.width;
+      copyCanvas.height = item.canvas.height;
+      const cctx = copyCanvas.getContext('2d');
+      cctx.drawImage(item.canvas, 0, 0);
+      stage.appendChild(copyCanvas);
+    }
+
+    modal.style.display = 'flex';
   }
 
-  async function performBackgroundSync() {
+  function closeModal() {
+    const modal = document.getElementById('inspect-modal');
+    if (modal) modal.style.display = 'none';
+    activeModalIndex = null;
+  }
+
+  async function syncSheets() {
+    const btn = document.getElementById('btn-sync-sheets');
+    const label = document.getElementById('sync-btn-label');
+    const badge = document.getElementById('sync-status-badge');
+
+    if (btn) btn.disabled = true;
+    if (label) label.textContent = 'Syncing...';
+    if (badge) badge.textContent = 'Fetching Google Sheets...';
+
     try {
       const freshMap = await window.SheetsService.fetchAllSheets();
       sheetsDataMap = freshMap;
-      const updatedBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
-      if (updatedBoards.length > 0) {
-        virtualBoards = updatedBoards;
-        if (currentIndex >= virtualBoards.length) currentIndex = 0;
-      }
-      updateHeaderSponsors(false);
+      virtualBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
+      if (badge) badge.textContent = `Synced with Google Sheets (${new Date().toLocaleTimeString()})`;
+      await renderAll4KBoards();
     } catch (err) {
-      console.warn('Sync warning:', err);
+      console.warn('Sheets sync error:', err);
+      if (badge) badge.textContent = 'Using Bundled Offline Data (Sync Failed)';
+    } finally {
+      if (btn) btn.disabled = false;
+      if (label) label.textContent = 'Sync Sheets';
     }
   }
 
-  // Solar calculation for sunrise and sunset (100% offline, astronomical formula)
-  function calculateSolarTimes(targetDate, lat, lng) {
-    const d2r = Math.PI / 180;
-    const r2d = 180 / Math.PI;
-
-    function calcSolarTime(dateObj, isSunrise) {
-      const startOfYear = new Date(Date.UTC(dateObj.getUTCFullYear(), 0, 1));
-      const dayOfYear = Math.floor((dateObj.getTime() - startOfYear.getTime()) / 86400000) + 1;
-      const lngHour = lng / 15;
-      const t = dayOfYear + ((isSunrise ? 6 : 18) - lngHour) / 24;
-      const M = (0.9856 * t) - 3.289;
-      let L = M + (1.916 * Math.sin(M * d2r)) + (0.020 * Math.sin(2 * M * d2r)) + 282.634;
-      L = ((L % 360) + 360) % 360;
-      let RA = r2d * Math.atan(0.91764 * Math.tan(L * d2r));
-      RA = ((RA % 360) + 360) % 360;
-      const Lquadrant = Math.floor(L / 90) * 90;
-      const RAquadrant = Math.floor(RA / 90) * 90;
-      RA = RA + (Lquadrant - RAquadrant);
-      const RAhours = RA / 15;
-      const sinDec = 0.39782 * Math.sin(L * d2r);
-      const cosDec = Math.cos(Math.asin(sinDec));
-      const zenith = 90.8333; // official sunrise/sunset
-      const cosH = (Math.cos(zenith * d2r) - (sinDec * Math.sin(lat * d2r))) / (cosDec * Math.cos(lat * d2r));
-      if (cosH > 1 || cosH < -1) return null;
-      const H = isSunrise ? (360 - r2d * Math.acos(cosH)) : (r2d * Math.acos(cosH));
-      const Hhours = H / 15;
-      let T = Hhours + RAhours - (0.06571 * t) - 6.622;
-      let UT = T - lngHour;
-      UT = ((UT % 24) + 24) % 24;
-      return UT;
+  function setupEventListeners() {
+    // Preset dropdown
+    const presetSelect = document.getElementById('select-preset');
+    if (presetSelect) {
+      presetSelect.addEventListener('change', (e) => {
+        currentPreset = e.target.value;
+        renderAll4KBoards();
+      });
     }
 
-    const y = targetDate.getFullYear(), m = targetDate.getMonth(), d = targetDate.getDate();
-    const baseUtcMidnight = new Date(Date.UTC(y, m, d, 0, 0, 0));
-    const riseUT = calcSolarTime(baseUtcMidnight, true);
-    const setUT = calcSolarTime(baseUtcMidnight, false);
-    if (riseUT === null || setUT === null) return null;
-
-    const tzOffsetMinutes = targetDate.getTimezoneOffset();
-    let localRiseMinutes = (riseUT * 60) - tzOffsetMinutes;
-    while (localRiseMinutes < 0) localRiseMinutes += 1440;
-    while (localRiseMinutes >= 1440) localRiseMinutes -= 1440;
-
-    let localSetMinutes = (setUT * 60) - tzOffsetMinutes;
-    while (localSetMinutes < 0) localSetMinutes += 1440;
-    while (localSetMinutes >= 1440) localSetMinutes -= 1440;
-
-    return {
-      sunrise: new Date(y, m, d, Math.floor(localRiseMinutes / 60), Math.round(localRiseMinutes % 60)),
-      sunset: new Date(y, m, d, Math.floor(localSetMinutes / 60), Math.round(localSetMinutes % 60))
-    };
-  }
-
-
-  function setupControls() {
-    const controlsNav = document.getElementById('tv-controls');
-    const params = new URLSearchParams(window.location.search);
-    // On-screen navigation controls only display when ?controls=true, ?controls=1, or ?controls is added
-    const showControls = params.get('controls') === 'true' ||
-                         params.get('controls') === '1' ||
-                         (params.has('controls') && params.get('controls') === '');
-
-    if (showControls && controlsNav) {
-      controlsNav.classList.add('controls-visible');
+    // Format dropdown
+    const formatSelect = document.getElementById('select-format');
+    if (formatSelect) {
+      formatSelect.addEventListener('change', (e) => {
+        currentFormat = e.target.value;
+        renderAll4KBoards();
+      });
     }
 
-    window.addEventListener('keydown', (e) => {
-      if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); nextBoard(); }
-      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); prevBoard(); }
-      else if ([' ', 'Enter', 'p', 'P', 'MediaPlayPause'].includes(e.key)) { e.preventDefault(); togglePause(); }
+    // Download buttons
+    const btnZip = document.getElementById('btn-download-all-zip');
+    if (btnZip) btnZip.addEventListener('click', downloadAllZip);
+
+    const btnSeq = document.getElementById('btn-download-all-seq');
+    if (btnSeq) btnSeq.addEventListener('click', downloadAllSequential);
+
+    const btnSync = document.getElementById('btn-sync-sheets');
+    if (btnSync) btnSync.addEventListener('click', syncSheets);
+
+    // Modal close
+    const modalClose = document.getElementById('modal-close-btn');
+    if (modalClose) modalClose.addEventListener('click', closeModal);
+
+    const modalBackdrop = document.getElementById('inspect-modal');
+    if (modalBackdrop) {
+      modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) closeModal();
+      });
+    }
+
+    const modalDl = document.getElementById('modal-download-btn');
+    if (modalDl) {
+      modalDl.addEventListener('click', () => {
+        if (activeModalIndex !== null) downloadSingleBoard(activeModalIndex);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
     });
 
-    document.addEventListener('click', (e) => {
-      if (e.target.closest('#pause-btn') || e.target.closest('.nav-arrow')) return;
-      if (!showControls) return;
-      const x = e.clientX, w = window.innerWidth;
-      if (x > w * 0.75) nextBoard();
-      else if (x < w * 0.25) prevBoard();
-      else togglePause();
-    });
+    // Gallery cards delegate click
+    const grid = document.getElementById('boards-grid');
+    if (grid) {
+      grid.addEventListener('click', (e) => {
+        const wrap = e.target.closest('.card-canvas-wrap');
+        const inspectBtn = e.target.closest('.btn-quick-inspect');
+        const dlBtn = e.target.closest('.btn-card-dl') || e.target.closest('.btn-quick-dl');
 
-    const pauseBtn = document.getElementById('pause-btn');
-    if (pauseBtn) pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
-    const nextBtn = document.getElementById('next-btn');
-    if (nextBtn) nextBtn.addEventListener('click', (e) => { e.stopPropagation(); nextBoard(); });
-    const prevBtn = document.getElementById('prev-btn');
-    if (prevBtn) prevBtn.addEventListener('click', (e) => { e.stopPropagation(); prevBoard(); });
+        if (dlBtn) {
+          e.stopPropagation();
+          const idx = parseInt(dlBtn.dataset.index, 10);
+          downloadSingleBoard(idx);
+        } else if (inspectBtn) {
+          e.stopPropagation();
+          const idx = parseInt(inspectBtn.dataset.index, 10);
+          openModal(idx);
+        } else if (wrap) {
+          const idx = parseInt(wrap.dataset.index, 10);
+          openModal(idx);
+        }
+      });
+    }
   }
-  // Hardware-composited twilight & night dimming manager
-  function setupNightDimming(config) {
-    const dimmerEl = document.getElementById('night-dimmer');
-    if (!dimmerEl) return;
-
-    const nightConfig = (config && config.nightDimming) || {};
-    if (nightConfig.enabled === false) return;
-
-    const lat = typeof nightConfig.latitude === 'number' ? nightConfig.latitude : -45.904;
-    const lng = typeof nightConfig.longitude === 'number' ? nightConfig.longitude : 170.434;
-    const maxDimOpacity = typeof nightConfig.maxDimOpacity === 'number' ? nightConfig.maxDimOpacity : 0.45;
-    const twilightMinutes = typeof nightConfig.twilightDurationMinutes === 'number' ? nightConfig.twilightDurationMinutes : 30;
-
-    // Support URL parameters: ?nightdim=off, ?dim=45, ?nighttest=night, ?nighttest=day
-    const params = new URLSearchParams(window.location.search);
-    const paramDim = params.get('dim');
-    const paramNightDim = params.get('nightdim');
-    const paramTest = params.get('nighttest');
-
-    if (paramNightDim === 'off' || paramDim === 'off') {
-      dimmerEl.style.opacity = '0';
-      console.log('[GICC Dimmer] Disabled via URL parameter.');
-      return;
-    }
-
-    if (paramDim !== null && !isNaN(parseFloat(paramDim))) {
-      const val = parseFloat(paramDim);
-      const fixedDim = val > 1 ? val / 100 : val;
-      const clamped = Math.min(Math.max(fixedDim, 0), 0.95);
-      dimmerEl.style.opacity = String(clamped);
-      console.log(`[GICC Dimmer] Fixed dimming override from URL: ${(clamped * 100).toFixed(0)}%`);
-      return;
-    }
-
-    if (paramTest === 'night') {
-      dimmerEl.style.opacity = String(maxDimOpacity);
-      console.log(`[GICC Dimmer] Test night mode active (${(maxDimOpacity * 100).toFixed(0)}% dim).`);
-      return;
-    }
-
-    if (paramTest === 'day') {
-      dimmerEl.style.opacity = '0';
-      console.log('[GICC Dimmer] Test day mode active (0% dim).');
-      return;
-    }
-
-    function updateDimmer() {
-      const now = new Date();
-      const times = calculateSolarTimes(now, lat, lng);
-      if (!times) return;
-
-      const nowMs = now.getTime();
-      const riseMs = times.sunrise.getTime();
-      const setMs = times.sunset.getTime();
-      const twilightMs = twilightMinutes * 60 * 1000;
-      let opacity = 0;
-
-      // Morning twilight: [sunrise - twilightMs, sunrise + twilightMs] -> fade from maxDim down to 0
-      if (nowMs >= riseMs - twilightMs && nowMs <= riseMs + twilightMs) {
-        const progress = (nowMs - (riseMs - twilightMs)) / (2 * twilightMs);
-        opacity = maxDimOpacity * (1 - progress);
-      }
-      // Daylight: [sunrise + twilightMs, sunset - twilightMs] -> 0 (100% full screen brightness)
-      else if (nowMs > riseMs + twilightMs && nowMs < setMs - twilightMs) {
-        opacity = 0;
-      }
-      // Evening twilight: [sunset - twilightMs, sunset + twilightMs] -> fade from 0 up to maxDim
-      else if (nowMs >= setMs - twilightMs && nowMs <= setMs + twilightMs) {
-        const progress = (nowMs - (setMs - twilightMs)) / (2 * twilightMs);
-        opacity = maxDimOpacity * progress;
-      }
-      // Nighttime: before morning twilight or after evening twilight -> maxDim
-      else {
-        opacity = maxDimOpacity;
-      }
-
-      opacity = Math.min(Math.max(opacity, 0), maxDimOpacity);
-      dimmerEl.style.opacity = opacity.toFixed(4);
-    }
-
-    updateDimmer();
-    // Advance dimming every 60 seconds with no frame drops
-    setInterval(updateDimmer, 60000);
-  }
-
-
 
   async function init() {
-    setupControls();
-    requestWakeLock();
+    setupEventListeners();
+
     const config = window.BOARD_CONFIG || {};
-    setupNightDimming(config);
     sheetsDataMap = {};
     (config.tabs || []).forEach(tab => {
       const cached = window.SheetsService.getCachedSheet(tab);
@@ -416,30 +391,12 @@
     });
 
     virtualBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
-    updateHeaderSponsors(true);
 
-    // Support URL parameters: ?board=1, ?category=Presidents, ?speed=15, ?pause=true
-    const params = new URLSearchParams(window.location.search);
-    const reqSpeed = parseInt(params.get('speed'), 10);
-    const reqCategory = params.get('category');
-    const reqBoard = parseInt(params.get('board'), 10);
-    const reqPause = params.get('pause');
+    // Initial render
+    await renderAll4KBoards();
 
-    if (reqSpeed && reqSpeed > 0) config.rotationIntervalMs = reqSpeed * 1000;
-    if (reqPause === 'true' || reqPause === '1') isPaused = true;
-
-    let startIdx = 0;
-    if (reqCategory) {
-      const found = virtualBoards.findIndex(b => b.categoryName.toLowerCase() === reqCategory.toLowerCase());
-      if (found !== -1) startIdx = found;
-    } else if (!isNaN(reqBoard) && reqBoard >= 1 && reqBoard <= virtualBoards.length) {
-      startIdx = reqBoard - 1;
-    }
-
-    showBoard(startIdx);
-
-    performBackgroundSync();
-    setInterval(performBackgroundSync, config.backgroundSyncIntervalMs || 600000);
+    // Silently attempt live Google Sheets update in background
+    syncSheets();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Green Island Cricket Club - Honours Board</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Green Island Cricket Club - 4K Honours Board USB Studio</title>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,133 +11,158 @@
   
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-  <div class="fullscreen-board" id="honours-board">
-    
-    <!-- Realistic Hardwood Timber & Beveled Frame SVG Backdrop -->
-    <svg class="board-backdrop-svg" viewBox="0 0 1920 1080" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <!-- Fine Vertical Grain Streaks Pattern -->
-        <pattern id="grainStreaks" width="60" height="80" patternUnits="userSpaceOnUse">
-          <line x1="4" y1="0" x2="4" y2="80" stroke="#160501" stroke-width="1.8" stroke-opacity="0.4" />
-          <line x1="5" y1="0" x2="5" y2="80" stroke="#ffbe66" stroke-width="1" stroke-opacity="0.15" />
-          <line x1="14" y1="0" x2="14" y2="80" stroke="#1f0701" stroke-width="1.2" stroke-opacity="0.28" />
-          <line x1="22" y1="0" x2="22" y2="80" stroke="#100301" stroke-width="2.5" stroke-opacity="0.45" />
-          <line x1="24" y1="0" x2="24" y2="80" stroke="#ffbe66" stroke-width="1.2" stroke-opacity="0.18" />
-          <line x1="33" y1="0" x2="33" y2="80" stroke="#1f0701" stroke-width="1.2" stroke-opacity="0.22" />
-          <line x1="41" y1="0" x2="41" y2="80" stroke="#100301" stroke-width="2" stroke-opacity="0.35" />
-          <line x1="52" y1="0" x2="52" y2="80" stroke="#160501" stroke-width="1.5" stroke-opacity="0.28" />
-          <line x1="54" y1="0" x2="54" y2="80" stroke="#ffbe66" stroke-width="0.8" stroke-opacity="0.12" />
-        </pattern>
+<body class="studio-body">
 
-        <!-- Wavy Cathedral Grain Waves Pattern -->
-        <pattern id="cathedralWaves" width="960" height="320" patternUnits="userSpaceOnUse">
-          <path d="M 0,40 Q 240,140 480,40 T 960,40" fill="none" stroke="#120401" stroke-width="20" stroke-opacity="0.16" />
-          <path d="M 0,120 Q 240,240 480,120 T 960,120" fill="none" stroke="#ffc575" stroke-width="14" stroke-opacity="0.08" />
-          <path d="M 0,200 Q 240,320 480,200 T 960,200" fill="none" stroke="#150501" stroke-width="24" stroke-opacity="0.14" />
-          <path d="M 0,280 Q 240,380 480,280 T 960,280" fill="none" stroke="#ffa840" stroke-width="10" stroke-opacity="0.07" />
-        </pattern>
-
-        <!-- Warm Mahogany Base Gradient -->
-        <linearGradient id="warmTimber" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#3b1706" />
-          <stop offset="18%" stop-color="#5a280c" />
-          <stop offset="42%" stop-color="#733510" />
-          <stop offset="65%" stop-color="#54250b" />
-          <stop offset="100%" stop-color="#2c1103" />
-        </linearGradient>
-
-        <!-- Natural Amber Varnish Highlight -->
-        <radialGradient id="varnishLight" cx="50%" cy="25%" r="60%">
-          <stop offset="0%" stop-color="#ffe6b0" stop-opacity="0.25" />
-          <stop offset="40%" stop-color="#ffb850" stop-opacity="0.09" />
-          <stop offset="100%" stop-color="#000000" stop-opacity="0.4" />
-        </radialGradient>
-      </defs>
-
-      <!-- Base Timber -->
-      <rect width="1920" height="1080" fill="url(#warmTimber)" />
-
-      <!-- Vertical Planks (6 timber boards with natural plank seams & tones) -->
-      <rect x="0" y="0" width="320" height="1080" fill="#200a02" opacity="0.22" />
-      <line x1="320" y1="0" x2="320" y2="1080" stroke="#0e0300" stroke-width="3" opacity="0.85" />
-      <line x1="322" y1="0" x2="322" y2="1080" stroke="#ffb86c" stroke-width="1.2" opacity="0.25" />
-
-      <rect x="320" y="0" width="320" height="1080" fill="#783612" opacity="0.14" />
-      <line x1="640" y1="0" x2="640" y2="1080" stroke="#0e0300" stroke-width="3" opacity="0.85" />
-      <line x1="642" y1="0" x2="642" y2="1080" stroke="#ffb86c" stroke-width="1.2" opacity="0.25" />
-
-      <rect x="640" y="0" width="320" height="1080" fill="#1e0902" opacity="0.18" />
-      <line x1="960" y1="0" x2="960" y2="1080" stroke="#0e0300" stroke-width="3" opacity="0.85" />
-      <line x1="962" y1="0" x2="962" y2="1080" stroke="#ffb86c" stroke-width="1.2" opacity="0.25" />
-
-      <rect x="960" y="0" width="320" height="1080" fill="#6e310e" opacity="0.12" />
-      <line x1="1280" y1="0" x2="1280" y2="1080" stroke="#0e0300" stroke-width="3" opacity="0.85" />
-      <line x1="1282" y1="0" x2="1282" y2="1080" stroke="#ffb86c" stroke-width="1.2" opacity="0.25" />
-
-      <rect x="1280" y="0" width="320" height="1080" fill="#240c03" opacity="0.24" />
-      <line x1="1600" y1="0" x2="1600" y2="1080" stroke="#0e0300" stroke-width="3" opacity="0.85" />
-      <line x1="1602" y1="0" x2="1602" y2="1080" stroke="#ffb86c" stroke-width="1.2" opacity="0.25" />
-
-      <rect x="1600" y="0" width="320" height="1080" fill="#642a0b" opacity="0.1" />
-
-      <!-- Organic Grain Patterns -->
-      <rect width="1920" height="1080" fill="url(#cathedralWaves)" />
-      <rect width="1920" height="1080" fill="url(#grainStreaks)" />
-      <rect width="1920" height="1080" fill="url(#varnishLight)" />
-
-      <!-- 3D Beveled Outer Timber Frame -->
-      <rect x="0" y="0" width="1920" height="1080" fill="none" stroke="#120501" stroke-width="32" />
-      <rect x="16" y="16" width="1888" height="1048" fill="none" stroke="#4d2208" stroke-width="12" />
-      <rect x="22" y="22" width="1876" height="1036" fill="none" stroke="#1e0b03" stroke-width="4" />
-      <rect x="24" y="24" width="1872" height="1032" fill="none" stroke="#ffbe66" stroke-width="1" stroke-opacity="0.2" />
-
-      <!-- Inset Gold Pin-stripe Framing Border (matching reference photo 1) -->
-      <rect x="42" y="36" width="1836" height="1008" fill="none" stroke="#d4981d" stroke-width="1.8" stroke-opacity="0.5" />
-    </svg>
-
-    <!-- Foreground Content Layer -->
-    <div class="board-content-layer">
-      <!-- Centered Straight Gold Header with Flanking Sponsor Plaques -->
-      <header class="board-header">
-        <aside class="header-sponsor-flank header-sponsor-left" id="header-sponsor-left" aria-label="Club Sponsor"></aside>
-
-        <div class="header-center-block">
-          <h1 class="club-title">GREEN ISLAND CRICKET CLUB</h1>
-          <div class="header-gold-divider" aria-hidden="true">
-            <span class="divider-diamond">◆</span>
-          </div>
-          <div class="subline-wrapper">
-            <h2 class="board-subline-title" id="board-category-title">PRESIDENTS</h2>
-            <span class="page-indicator-pill" id="board-page-pill" style="display: none;">PAGE 1 OF 1</span>
-          </div>
-        </div>
-
-        <aside class="header-sponsor-flank header-sponsor-right" id="header-sponsor-right" aria-label="Club Sponsor"></aside>
-      </header>
-
-      <!-- Dynamic Honours Board Stage (cross-faded every 15s) -->
-      <main class="board-stage" id="board-stage" aria-live="polite">
-        <!-- Populated dynamically by js/board.js and js/app.js -->
-      </main>
+  <!-- Top Studio Control Bar -->
+  <header class="studio-header">
+    <div class="studio-branding">
+      <div class="studio-crest-text">
+        <h1 class="studio-title">GREEN ISLAND CRICKET CLUB</h1>
+        <p class="studio-subtitle">4K UHD Honours Board Studio • Yealink 500-Nit Calibrated</p>
+      </div>
     </div>
 
-    <!-- Hardware-Accelerated Night Dimmer Overlay (Smooth Twilight & Night Dimming) -->
-    <div class="night-dimmer-overlay" id="night-dimmer" aria-hidden="true"></div>
+    <!-- Controls / Action Toolbar -->
+    <div class="studio-actions">
+      <!-- Google Sheets Live Sync -->
+      <button type="button" class="studio-btn btn-secondary" id="btn-sync-sheets" title="Fetch latest honours board entries from Google Sheets">
+        <span class="btn-icon">↻</span>
+        <span class="btn-label" id="sync-btn-label">Sync Sheets</span>
+      </button>
 
-    <!-- Discreet TV Navigation Controls (Visible only with ?controls=true) -->
-    <nav class="tv-controls" id="tv-controls" aria-label="Board Navigation">
-      <button type="button" class="nav-btn nav-arrow" id="prev-btn" title="Previous Board (Left Arrow)">‹</button>
-      <button type="button" class="nav-btn" id="pause-btn" title="Pause / Resume (Space)">❚❚</button>
-      <button type="button" class="nav-btn nav-arrow" id="next-btn" title="Next Board (Right Arrow)">›</button>
-    </nav>
+      <!-- 500-Nit Luminance Preset Selector -->
+      <div class="toolbar-group">
+        <label for="select-preset" class="toolbar-label">500-Nit Profile:</label>
+        <select id="select-preset" class="studio-select" title="Calibrated colour profiles for Yealink 500-nit TV">
+          <option value="yealinkNight" selected>Yealink 500-Nit Clubroom (Night-Safe)</option>
+          <option value="yealinkExtraDim">500-Nit Deep Night (Extra Subdued)</option>
+          <option value="daylight">Club Daylight (High Ambient)</option>
+        </select>
+      </div>
 
+      <!-- Format Selector (<5MB guaranteed) -->
+      <div class="toolbar-group">
+        <label for="select-format" class="toolbar-label">Format:</label>
+        <select id="select-format" class="studio-select" title="Image format (< 5MB guaranteed on all boards)">
+          <option value="image/jpeg" selected>High-Grade 4K JPEG (~1.6MB • Fast USB)</option>
+          <option value="image/png">Lossless 4K PNG (&lt;5MB Guaranteed)</option>
+        </select>
+      </div>
+
+      <!-- Primary Download Actions -->
+      <button type="button" class="studio-btn btn-primary" id="btn-download-all-zip" title="Download all boards packaged in a single USB-ready ZIP">
+        <span class="btn-icon">📦</span>
+        <span class="btn-label">Download All (ZIP)</span>
+      </button>
+
+      <button type="button" class="studio-btn btn-outline" id="btn-download-all-seq" title="Download each board as individual sequential 4K files">
+        <span class="btn-icon">⬇</span>
+        <span class="btn-label">Download All (Files)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification / Status Banner -->
+  <div class="studio-status-strip">
+    <div class="status-left">
+      <span class="badge badge-gold">4K UHD (3840 × 2160)</span>
+      <span class="badge badge-green" id="safeguard-badge">Strict &lt; 5 MB Guarantee Active</span>
+      <span class="badge badge-dim">Yealink 500-Nit Anti-Glare</span>
+      <span class="badge badge-source" id="sync-status-badge">Loaded (Pre-bundled Club Data)</span>
+    </div>
+    <div class="status-right" id="generation-status-text">
+      Ready to generate
+    </div>
   </div>
 
-  <!-- Application Scripts -->
+  <!-- Progress Bar (shown when rendering/exporting) -->
+  <div class="studio-progress-container" id="studio-progress-bar" style="display: none;">
+    <div class="studio-progress-track">
+      <div class="studio-progress-fill" id="progress-fill" style="width: 0%;"></div>
+    </div>
+    <div class="studio-progress-info" id="progress-info-text">Rendering 4K Canvas 1 of 10...</div>
+  </div>
+
+  <!-- Main Content Studio Stage -->
+  <main class="studio-main-container">
+    <section class="gallery-header-row">
+      <div class="gallery-title-block">
+        <h2 class="gallery-heading">Board Pages for USB Flash Drive</h2>
+        <p class="gallery-subheading">Pre-rendered at genuine 3840 × 2160 resolution. Files are sequentially numbered (<code class="code-pill">01_...</code>, <code class="code-pill">02_...</code>) so the Yealink TV plays them in exact order.</p>
+      </div>
+      <div class="gallery-quick-stats" id="gallery-stats-counter">
+        10 Boards Ready
+      </div>
+    </section>
+
+    <!-- Visual 4K Cards Gallery Grid -->
+    <div class="boards-4k-grid" id="boards-grid">
+      <!-- Populated dynamically by js/app.js -->
+    </div>
+
+    <!-- Yealink TV USB Setup Guide -->
+    <section class="usb-guide-card">
+      <div class="usb-guide-header">
+        <span class="usb-guide-icon">📺</span>
+        <div>
+          <h3 class="usb-guide-title">How to Play on the Yealink MeetingDisplay (500-Nit)</h3>
+          <p class="usb-guide-desc">Quick setup instructions for clubhouse volunteers & committee members</p>
+        </div>
+      </div>
+      <div class="usb-guide-grid">
+        <div class="usb-step">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <strong>Download the Images:</strong> Click <em>"Download All (ZIP)"</em> above or download individual files. All files are strictly under 5MB.
+          </div>
+        </div>
+        <div class="usb-step">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <strong>Copy to USB Key:</strong> Extract the files and copy the sequential images (e.g. <code>01_GICC_Presidents.jpg</code>, <code>02_GICC_Life_Members.jpg</code>, etc.) onto a USB flash drive.
+          </div>
+        </div>
+        <div class="usb-step">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <strong>Plug into Yealink TV:</strong> Insert the USB key into the side or rear USB port of the Yealink TV.
+          </div>
+        </div>
+        <div class="usb-step">
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <strong>Start Slideshow:</strong> Open the TV's <em>Media Player / Gallery</em> app, navigate to the USB folder, and press <em>Play / Slideshow</em> (set transition duration to 15–20 seconds).
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 4K Fullscreen Inspection Modal -->
+  <div class="modal-backdrop" id="inspect-modal" aria-hidden="true" style="display: none;">
+    <div class="modal-container">
+      <header class="modal-header">
+        <div class="modal-title-block">
+          <h3 class="modal-board-title" id="modal-title">01. Presidents</h3>
+          <span class="modal-specs-badge" id="modal-specs">3840 × 2160 UHD • Safe</span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="studio-btn btn-primary" id="modal-download-btn">Download This 4K Image</button>
+          <button type="button" class="modal-close-btn" id="modal-close-btn" title="Close Inspector">✕</button>
+        </div>
+      </header>
+      <div class="modal-canvas-stage" id="modal-stage">
+        <!-- Canvas injected here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/jszip.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/sheets.js"></script>
   <script src="js/board.js"></script>
+  <script src="js/canvas4k.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,104 +1,102 @@
-# Green Island Cricket Club - Digital Honours Board
+# Green Island Cricket Club - 4K Digital Honours Board Studio
 
-A zero-maintenance, zero-cost digital honours board web application built for **Green Island Cricket Club**, designed to run 24/7 on a Google TV Streamer 4K (or any smart TV browser) and hosted free on **GitHub Pages**.
+A specialized web application for **Green Island Cricket Club** that generates **4K UHD (3840 × 2160)** images of each honours board page, packaged and sequentially numbered for instant slideshow playback on a USB flash drive.
 
-Backed by a live **Google Sheet**, allowing designated committee members and volunteers to update records anytime with changes automatically syncing to the TV display.
-
----
-
-## Features
-
-- **Fullscreen Edge-to-Edge Wooden Plaque**: Realistic mahogany timber background with straight, crisp gold-leaf signwriting typography and 3D routed beveled outer framing.
-- **Straight Centered Header & Subline**: Features `GREEN ISLAND CRICKET CLUB` with a gold horizontal divider, with the active board name (e.g. `PRESIDENTS`, `LIFE MEMBERS`, `BATTING CENTURIES`) displayed as the subline.
-- **Automatic Multi-Board Pagination**: Automatically calculates rows per column and splits large categories (e.g., *Batting Centuries* with 180+ entries and *Bowling Records*) across virtual pages with subtle gold page indicators (`PAGE 1 OF 4`).
-- **Balanced Multi-Column Layout**: Dynamically balances entries evenly across visual columns separated by gold pin-stripe lines.
-- **15-Second Smooth Rotation**: Cycles automatically every 15 seconds with smooth cross-fade transitions and a subtle gold countdown progress bar.
-- **Background Google Sheets Sync**: Silently re-fetches Google Sheets data every 10 minutes in the background without interrupting the active display.
-- **Offline & Boot Resilience**: Pre-loaded with club records and caches live data in `localStorage` so the display starts instantly with zero delay and keeps running even if clubhouse Wi-Fi temporarily drops.
-- **Google TV Remote Controls**:
-  - `Right Arrow` / `Down Arrow`: Jump to next board.
-  - `Left Arrow` / `Up Arrow`: Jump to previous board.
-  - `Space` / `Enter` / `MediaPlayPause` / `P`: Pause / Resume auto-rotation.
-- **Screen Wake Lock**: Uses the Screen Wake Lock API to prevent the TV or kiosk browser from sleeping or dimming.
-- **Automatic Solar Sunset & Night Dimming**: Built specifically for bright 500-nit commercial displays (such as the Yealink MeetingDisplay 65" or Philips/Samsung commercial panels). Uses an astronomical solar equation for Green Island / Dunedin to smoothly transition down to comfortable evening luminance at sunset and restore 100% brightness at sunrise, using a zero-overhead hardware-composited layer designed for the Google TV Streamer 4K.
-- **Club Sponsor Recognition (Header & Dedicated Board)**:
-  - **Header Sponsor Plaques**: Flanks the club title on the left and right with gold-bordered mahogany plaques. Pairs smoothly cross-fade to the next sponsors after every full cycle of boards.
-  - **Dedicated Sponsors Board**: A showcase board in the rotation presenting club sponsors with gold bevels, brass rivets, and logos/gold typography.
-  - **Zero-Maintenance Sync**: Automatically synchronizes live from the `Sponsors` tab in Google Sheets.
+Engineered specifically for the clubroom's **Yealink MeetingDisplay TV (500 nits)** to prevent harsh glare at night while maintaining razor-sharp gold signwriting typography.
 
 ---
 
-## Google Sheet Configuration
+## Key Features
 
-The honours board is connected to the club's published Google Sheet:
-- **Published Document**: `2PACX-1vSO7PBDTQKJunZkVZ3PKX5MEBgH1vf7rutZU8xQY4_wcyN1xfrehzkPQfLkbi0efVP7WU6TEeJGeRIG`
-
-### Data Structure Rules
-1. **Sheet Tab Name = Honours Board Subline**:
-   - `Presidents`
-   - `Life Members`
-   - `Representatives`
-   - `Batting Centuries`
-   - `Bowling Records`
-   - `Bowling Special Milestones`
-   - `Sponsors` (Columns: `Name, Logo`)
-2. **Row 1 is Column Descriptions (Ignored)**:
-   - Row 1 contains headings (e.g. `Years,Name` or `Season,Player,Scores`). The application automatically discards Row 1 and never renders it on the board.
-3. **Columns Go Together**:
-   - All columns in a row are kept together on a single horizontal line with aligned tabular sub-columns.
-
----
-
-## GitHub Pages Deployment
-
-1. Push this repository to GitHub:
-   ```bash
-   git add .
-   git commit -m "Green Island Cricket Club Honours Board"
-   git push origin main
-   ```
-2. In your GitHub repository:
-   - Go to **Settings** → **Pages**.
-   - Under **Build and deployment** > **Branch**, select `main` branch and `/ (root)` folder.
-   - Click **Save**.
-3. In 1–2 minutes, your honours board will be live at:
-   `https://<your-username>.github.io/GICC-Honours-Boards/`
+- **Genuine 4K UHD Resolution (3840 × 2160)**:
+  Renders every virtual board at native 4K UHD resolution, regardless of whether you access the studio from a laptop, desktop, or tablet.
+- **Strict < 5 MB File Size Guarantee**:
+  Every generated image is strictly guaranteed under **5.0 MB** (typically **0.5 MB – 1.0 MB** in High-Grade 4K JPEG, or **3.5 MB – 4.2 MB** in Lossless PNG). This prevents slideshow lag or file rejection on commercial smart TV USB media players.
+- **Yealink 500-Nit Anti-"Flashbang" Calibration**:
+  Commercial meeting displays output 500 nits—roughly double standard consumer TVs. The night-calibrated profile uses:
+  - **Low Average Picture Level (Low APL)**: Deep, aged espresso-mahogany timber (`#0d0401` to `#260e05`) with soft perimeter vignettes and no blinding varnish hotspots.
+  - **Warm Burnished Antique Gold**: Replaces specular white-yellows with warm champagne gold (`#DFBE73`), antique gold (`#C59635`), and mellow brass (`#966816`), preserving high readability without night-time glare.
+  - **3 Color Profiles**: *Yealink 500-Nit Clubroom (Recommended)*, *500-Nit Deep Night (Extra Subdued)*, and *Club Daylight (High Ambient)*.
+- **Sequential USB-Ready File Naming**:
+  Automatically zero-pads and numbers filenames in presentation order so the Yealink TV plays them in exact sequence:
+  - `01_GICC_Presidents.jpg`
+  - `02_GICC_Life_Members.jpg`
+  - `03_GICC_Representatives.jpg`
+  - `04_GICC_Batting_Centuries_Page_1_of_3.jpg`
+  - `05_GICC_Batting_Centuries_Page_2_of_3.jpg`
+  - `06_GICC_Batting_Centuries_Page_3_of_3.jpg`
+  - `07_GICC_Bowling_Records_Page_1_of_2.jpg`
+  - `08_GICC_Bowling_Records_Page_2_of_2.jpg`
+  - `09_GICC_Bowling_Special_Milestones.jpg`
+  - `10_GICC_Our_Proud_Sponsors.jpg`
+- **One-Click USB Download**:
+  - **Download All (ZIP)**: Packages all 4K boards plus a setup readme into a single archive ready to extract onto a USB key.
+  - **Download All (Files)**: Triggers sequential individual browser downloads.
+  - **Single Board Download & 4K Inspector**: Inspect any board in high resolution and download individual boards on demand.
+- **Live Google Sheets Synchronization**:
+  Silently pulls fresh club records from the published Google Sheet with instant offline fallback to pre-bundled club records.
+- **Flanking Sponsor Plaques & Dedicated Showcase Board**:
+  Cycles club sponsors across the top header plaques of sequential boards and concludes with the dedicated full-screen *"OUR PROUD SPONSORS"* showcase board.
 
 ---
 
-## Google TV Streamer 4K Setup (Kiosk Mode)
 
-1. Connect the **Google TV Streamer 4K** to the TV.
-2. Open the Google Play Store and install **Fully Kiosk Browser** (or any TV browser).
-3. In Fully Kiosk Browser settings:
-   - **Start URL**: Enter your GitHub Pages URL (e.g. `https://<your-username>.github.io/GICC-Honours-Boards/`).
-   - **Enable Kiosk Mode**: Locks the browser to fullscreen with no address bar or system UI.
-   - **Run on Boot**: Turn **ON** so the honours board launches automatically whenever the TV or streamer powers on.
-   - **Keep Screen On**: Turn **ON** to prevent sleep/dimming.
+## Running Locally
+
+You can run the 4K studio locally using any of the following methods:
+
+### Method 1: Using Node.js (Quickest - zero dependencies)
+Run the built-in lightweight local server from the project directory:
+```bash
+npm start
+# or
+node server.js
+```
+This automatically launches your default web browser to `http://localhost:3000`.
+
+### Method 2: Using VS Code Live Server
+If you use VS Code:
+1. Right-click `index.html`.
+2. Click **"Open with Live Server"**.
+
+### Method 3: Using Python
+If you have Python installed:
+```bash
+python -m http.server 8000
+```
+Then open `http://localhost:8000` in your web browser.
+
+### Method 4: Directly Opening `index.html`
+You can double-click `index.html` to open it in Chrome, Edge, or Safari directly. The studio includes pre-bundled offline club records so it displays instantly even without a local web server (though running via `npm start` / HTTP server is recommended for live Google Sheets syncing).
 
 ---
 
-## URL Parameters (Optional)
+## Yealink MeetingDisplay TV USB Setup Guide
 
-You can customize the board behavior by adding query parameters to the URL:
-- `?board=3`: Starts on board number 3.
-- `?category=Life Members`: Starts directly on the Life Members board.
-- `?speed=20`: Changes rotation interval to 20 seconds (default is 15s).
-- `?pause=true`: Starts in paused mode.
-- `?controls=true`: Displays the on-screen Previous / Pause / Next navigation buttons (hidden by default for a clean TV plaque display).
-- `?dim=45`: Manually sets dimming overlay percentage (e.g. `?dim=45` = 45% dimming / 55% brightness).
-- `?nightdim=off`: Disables automatic sunset dimming entirely.
-- `?nighttest=night`: Previews the nighttime dimmed appearance.
-- `?nighttest=day`: Previews the daylight appearance.
-- `?sponsorrate=1`: Rotates the header sponsor plaques on every board flip (default rotates once per full cycle).
+1. **Generate and Download Images**:
+   - Open `index.html` (or your GitHub Pages deployment).
+   - Click **Download All (ZIP)** in the top toolbar.
+2. **Copy to USB Flash Drive**:
+   - Insert a USB flash drive (FAT32 or exFAT formatted) into your computer.
+   - Extract the downloaded ZIP archive and copy the numbered image files (`01_...`, `02_...`, etc.) into a folder on the USB key.
+3. **Plug into Yealink TV**:
+   - Insert the USB drive into any available USB port on the Yealink MeetingDisplay TV.
+4. **Start Slideshow**:
+   - On the Yealink TV home screen, open the **Media Player** or **Files** app.
+   - Select your USB flash drive and navigate to the honours board folder.
+   - Tap **Play / Slideshow**.
+   - Set the transition interval to **15 seconds** (or your preferred duration).
+   - Because of the numerical prefix, the TV will smoothly rotate through all boards in exact sequence.
 
 ---
 
 ## File Structure
 
-- `index.html`: Clean semantic HTML layout with fullscreen container, header, stage, and footer.
-- `css/styles.css`: Fullscreen edge-to-edge layout, beveled frame, rich vertical woodgrain, gold typography, pin-stripe dividers, and cross-fade animations.
-- `js/config.js`: Configuration file (sheet tabs, rotation timer, sync timer) and pre-loaded offline data.
-- `js/sheets.js`: RFC-4180 CSV parser, live fetcher, Row 1 dropping, and localStorage cache.
-- `js/board.js`: Virtual board builder, pagination engine, column balancing, and row formatting.
-- `js/app.js`: Rotation controller, background sync, wake lock, and TV remote controls.
+- `index.html`: 4K Image Studio interface with responsive gallery, 500-nit profile selector, format picker, and USB setup guide.
+- `css/styles.css`: Mahogany and antique-gold studio dashboard styling, 16:9 responsive canvas preview cards, and full-screen 4K inspector modal.
+- `js/canvas4k.js`: Core 4K (3840 × 2160) canvas rendering engine, 500-nit luminance palettes, procedural hardwood timber, beveled framing, and strict < 5MB compression logic.
+- `js/jszip.min.js`: Self-contained, zero-dependency offline ZIP packaging library.
+- `js/app.js`: Studio orchestration, background Google Sheets syncing, batch rendering, and USB download workflows.
+- `js/board.js`: Pagination and multi-column balancing engine.
+- `js/config.js`: Honours board categories configuration and pre-bundled club data.
+- `js/sheets.js`: RFC-4180 CSV parser and Google Sheets live data fetcher.
