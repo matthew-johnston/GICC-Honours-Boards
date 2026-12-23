@@ -16,6 +16,64 @@
   }
 
   /**
+   * Resolve a sponsor logo reference to a usable path or URL.
+   * Bare filenames map to images/sponsors/<filename>.
+   */
+  function resolveSponsorLogoPath(logo) {
+    if (!logo) return '';
+    const trimmed = String(logo).trim();
+    if (!trimmed) return '';
+    if (/^(https?:\/\/|data:|blob:|\/)/i.test(trimmed)) {
+      return trimmed;
+    }
+    const normalized = trimmed
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/^image\/sponsors\//i, 'images/sponsors/');
+    if (/^images\/sponsors\//i.test(normalized) || normalized.includes('/')) {
+      return normalized;
+    }
+    return `images/sponsors/${normalized}`;
+  }
+
+  /**
+   * Build the normalized sponsors list from sheet data with config fallback for blank logo cells.
+   */
+  function resolveSponsorsList(sheetsMap) {
+    const config = window.BOARD_CONFIG || {};
+    const configList = (config.sponsors && Array.isArray(config.sponsors.list)) ? config.sponsors.list : [];
+    const fallbackByName = new Map();
+    configList.forEach(item => {
+      if (item && item.name && item.logo) {
+        fallbackByName.set(String(item.name).trim().toLowerCase(), item.logo);
+      }
+    });
+
+    const sheetItems = sheetsMap && sheetsMap['Sponsors'] && Array.isArray(sheetsMap['Sponsors'].items)
+      ? sheetsMap['Sponsors'].items
+      : [];
+
+    if (sheetItems.length > 0) {
+      return sheetItems
+        .map(row => {
+          const name = String((row && row[0]) || '').trim();
+          const rawLogo = String((row && row[1]) || '').trim();
+          const fallbackLogo = fallbackByName.get(name.toLowerCase()) || '';
+          const logo = resolveSponsorLogoPath(rawLogo || fallbackLogo);
+          return { name, logo };
+        })
+        .filter(sp => sp.name || sp.logo);
+    }
+
+    return configList
+      .map(sp => ({
+        name: String(sp.name || '').trim(),
+        logo: resolveSponsorLogoPath(sp.logo)
+      }))
+      .filter(sp => sp.name || sp.logo);
+  }
+
+  /**
    * Slice sheet data into virtual boards based on visual columns and capacity.
    * Large boards (Batting Centuries & Bowling Records) span multiple boards.
    */
@@ -59,12 +117,7 @@
 
     // Append Dedicated Sponsors Board if enabled in config
     if (config.sponsors && config.sponsors.enabled && config.sponsors.showDedicatedBoard) {
-      const sponsorItems = (sheetsMap && sheetsMap['Sponsors'] && sheetsMap['Sponsors'].items && sheetsMap['Sponsors'].items.length > 0)
-        ? sheetsMap['Sponsors'].items.map(row => ({
-            name: row[0] || '',
-            logo: row[1] || ''
-          }))
-        : (config.sponsors.list || []);
+      const sponsorItems = resolveSponsorsList(sheetsMap);
 
       virtualBoards.push({
         categoryName: config.sponsors.dedicatedBoardTitle || 'OUR PROUD SPONSORS',
@@ -120,14 +173,14 @@
 
   /**
    * Render an individual sponsor card plaque on the dedicated board.
+   * Image-only when a logo is available; name is kept strictly as fallback/alt text.
    */
   function renderSponsorCardHtml(sponsor) {
     const name = escapeHtml(sponsor.name || '');
-    const logoUrl = sponsor.logo ? escapeHtml(sponsor.logo) : '';
+    const logoUrl = sponsor.logo ? escapeHtml(resolveSponsorLogoPath(sponsor.logo)) : '';
 
     const contentHtml = logoUrl
-      ? `<div class="plaque-logo-container"><img src="${logoUrl}" alt="${name}" class="plaque-logo-img"></div>
-         <h3 class="plaque-sponsor-name" style="font-size: clamp(14px, 1.8vh, 24px); margin-top: 8px;">${name}</h3>`
+      ? `<div class="plaque-logo-container"><img src="${logoUrl}" alt="${name}" class="plaque-logo-img"></div>`
       : `<h3 class="plaque-sponsor-name">${name}</h3>`;
 
     return `
@@ -217,6 +270,8 @@
   window.BoardRenderer = {
     buildVirtualBoards,
     renderBoardHtml,
+    resolveSponsorLogoPath,
+    resolveSponsorsList,
     escapeHtml
   };
 })(window);

@@ -47,7 +47,9 @@
       goldHighlight: '#ebd493',
       textShadow: 'rgba(5, 2, 0, 0.95)',
       cardBgStops: ['#1c0802', '#0d0300'],
-      cardBorder: 'rgba(180, 130, 40, 0.65)'
+      cardBorder: 'rgba(180, 130, 40, 0.65)',
+      // Warm antique-ivory multiply tint softens white plaques on 500-nit night TV with zero edge seam
+      logoPlateMultiply: '#e4dacb'
     },
 
     // 500-Nit Deep Night (Extra Muted)
@@ -83,7 +85,9 @@
       goldHighlight: '#d0b372',
       textShadow: 'rgba(2, 1, 0, 0.98)',
       cardBgStops: ['#120501', '#070200'],
-      cardBorder: 'rgba(145, 102, 30, 0.55)'
+      cardBorder: 'rgba(145, 102, 30, 0.55)',
+      // Extra subdued parchment multiply tint for dark late-night clubroom viewing
+      logoPlateMultiply: '#c4b8a6'
     },
 
     // Club Daylight (High Ambient)
@@ -119,7 +123,9 @@
       goldHighlight: '#fff2bf',
       textShadow: 'rgba(10, 3, 0, 0.95)',
       cardBgStops: ['#280f05', '#160601'],
-      cardBorder: 'rgba(212, 152, 29, 0.75)'
+      cardBorder: 'rgba(212, 152, 29, 0.75)',
+      // Full natural brightness for sunlit daytime clubroom viewing
+      logoPlateMultiply: '#ffffff'
     }
   };
 
@@ -264,69 +270,306 @@
   }
 
 
-  function drawHeaderSponsorCard(ctx, sponsor, x, y, width, height, palette) {
-    if (!sponsor || !sponsor.name) return;
+  // ========================================================
+  // SPONSOR LOGO PRELOADER, AUTO-TRIM & PLAQUE RENDERER
+  // ========================================================
+  const sponsorLogoCache = new Map();
+
+  function resolveLogoUrl(rawLogo) {
+    if (window.BoardRenderer && typeof window.BoardRenderer.resolveSponsorLogoPath === 'function') {
+      return window.BoardRenderer.resolveSponsorLogoPath(rawLogo);
+    }
+    return rawLogo ? String(rawLogo).trim() : '';
+  }
+
+  function isSvgLogo(url) {
+    return /\.svg(\?|#|$)/i.test(url) || /^data:image\/svg\+xml/i.test(url);
+  }
+
+  function loadImageElement(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      if (/^https?:\/\//i.test(src)) {
+        try {
+          if (new URL(src, window.location.href).origin !== window.location.origin) {
+            img.crossOrigin = 'anonymous';
+          }
+        } catch (e) {
+          img.crossOrigin = 'anonymous';
+        }
+      }
+      img.onload = () => resolve(img);
+      img.onerror = (err) => {
+        console.warn(`[GICC 4K] Failed to load sponsor logo "${src}":`, err);
+        resolve(null);
+      };
+      img.src = src;
+    });
+  }
+
+  function medianValue(arr) {
+    const sorted = arr.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0 ? Math.round((sorted[mid - 1] + sorted[mid]) / 2) : sorted[mid];
+  }
+
+  function analyzeAndPrepareLogo(src, img) {
+    const svg = isSvgLogo(src);
+    const natW = img.naturalWidth || img.width || 0;
+    const natH = img.naturalHeight || img.height || 0;
+    if (natW <= 0 || natH <= 0) return null;
+
+    let drawW = natW, drawH = natH;
+    if (svg) {
+      drawW = 1600;
+      drawH = Math.round(natH * (1600 / natW));
+    } else if (Math.max(natW, natH) > 2000) {
+      const scale = 2000 / Math.max(natW, natH);
+      drawW = Math.round(natW * scale);
+      drawH = Math.round(natH * scale);
+    }
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = drawW;
+    offscreen.height = drawH;
+    const octx = offscreen.getContext('2d', { willReadFrequently: true });
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(img, 0, 0, drawW, drawH);
+
+    const base = {
+      src, canvas: offscreen, sx: 0, sy: 0, sw: drawW, sh: drawH,
+      nativeW: natW, nativeH: natH, isSvg: svg, bgColor: '#ffffff'
+    };
+
+    let data;
+    try {
+      data = octx.getImageData(0, 0, drawW, drawH).data;
+    } catch (e) {
+      console.warn(`[GICC 4K] Could not inspect pixels for "${src}":`, e);
+      return base;
+    }
+
+    const inset = Math.min(Math.max(4, Math.floor(Math.min(drawW, drawH) * 0.02)), Math.floor(Math.min(drawW, drawH) / 4));
+    const corners = [
+      [inset, inset], [drawW - 1 - inset, inset],
+      [inset, drawH - 1 - inset], [drawW - 1 - inset, drawH - 1 - inset]
+    ].map(([cx, cy]) => {
+      const i = (cy * drawW + cx) * 4;
+      return { r: data[i], g: data[i + 1], b: data[i + 2], a: data[i + 3] };
+    });
+
+    const hasTransparentBg = corners.filter(p => p.a < 128).length >= 3;
+    let bgR = 255, bgG = 255, bgB = 255, bgColor = '#ffffff';
+    if (!hasTransparentBg) {
+      const opaque = corners.filter(p => p.a >= 128);
+      bgR = medianValue(opaque.map(p => p.r));
+      bgG = medianValue(opaque.map(p => p.g));
+      bgB = medianValue(opaque.map(p => p.b));
+      bgColor = `rgb(${bgR}, ${bgG}, ${bgB})`;
+    }
+
+    const skip = svg ? 0 : Math.min(4, Math.floor(Math.min(drawW, drawH) * 0.015));
+    let minX = drawW, minY = drawH, maxX = -1, maxY = -1, lumSum = 0, fgCount = 0;
+
+    for (let y = skip; y < drawH - skip; y++) {
+      const row = y * drawW * 4;
+      for (let x = skip; x < drawW - skip; x++) {
+        const i = row + x * 4;
+        if (data[i + 3] <= 24) continue;
+        const isFg = hasTransparentBg
+          ? true
+          : (Math.abs(data[i] - bgR) > 28 || Math.abs(data[i + 1] - bgG) > 28 || Math.abs(data[i + 2] - bgB) > 28);
+        if (isFg) {
+          if (hasTransparentBg) {
+            lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            fgCount++;
+          }
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (hasTransparentBg && fgCount > 0) {
+      bgColor = (lumSum / fgCount) > 220 ? null : '#ffffff';
+    }
+
+    if (!svg && maxX > minX && maxY > minY) {
+      const sx = Math.max(0, minX - 2);
+      const sy = Math.max(0, minY - 2);
+      const sw = Math.min(drawW, maxX + 3) - sx;
+      const sh = Math.min(drawH, maxY + 3) - sy;
+      if (sw * sh > drawW * drawH * 0.05) {
+        return {
+          src, canvas: offscreen, sx, sy, sw, sh,
+          nativeW: natW * (sw / drawW), nativeH: natH * (sh / drawH),
+          isSvg: false, bgColor
+        };
+      }
+    }
+
+    return { ...base, bgColor };
+  }
+
+  function prepareSponsorLogo(rawLogo) {
+    const src = resolveLogoUrl(rawLogo);
+    if (!src) return Promise.resolve(null);
+    if (sponsorLogoCache.has(src)) return sponsorLogoCache.get(src);
+    const promise = loadImageElement(src).then(img => img ? analyzeAndPrepareLogo(src, img) : null);
+    sponsorLogoCache.set(src, promise);
+    return promise;
+  }
+
+  async function preloadSponsorLogos(sponsors) {
+    const map = new Map();
+    if (!Array.isArray(sponsors) || sponsors.length === 0) return map;
+    const uniqueSrcs = Array.from(new Set(sponsors.map(sp => sp && resolveLogoUrl(sp.logo)).filter(Boolean)));
+    const results = await Promise.all(uniqueSrcs.map(async src => [src, await prepareSponsorLogo(src)]));
+    results.forEach(([src, prepared]) => {
+      if (prepared) map.set(src, prepared);
+    });
+    return map;
+  }
+
+  function drawSponsorPlaque(ctx, sponsor, logoData, x, y, width, height, palette, variant = 'header') {
+    if (!sponsor || (!sponsor.name && !logoData)) return;
     ctx.save();
 
-    drawRoundedRect(ctx, x, y, width, height, 12);
+    const isDedicated = variant === 'dedicated';
+    const outerRadius = isDedicated ? 20 : 14;
+    const inset = isDedicated ? 42 : 22;
+    const innerRadius = isDedicated ? 10 : 8;
+    const rivetOffset = isDedicated ? 22 : 12;
+    const rivetRadius = isDedicated ? 9.5 : 5;
+
+    // 1. Outer Mahogany & Gold-Bordered Plaque
+    drawRoundedRect(ctx, x, y, width, height, outerRadius);
     const cardGrad = ctx.createLinearGradient(x, y, x, y + height);
     cardGrad.addColorStop(0, palette.cardBgStops[0]);
     cardGrad.addColorStop(1, palette.cardBgStops[1]);
     ctx.fillStyle = cardGrad;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetX = 2;
-    ctx.shadowOffsetY = 6;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = isDedicated ? 22 : 14;
+    ctx.shadowOffsetX = isDedicated ? 3 : 2;
+    ctx.shadowOffsetY = isDedicated ? 8 : 6;
     ctx.fill();
 
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = isDedicated ? 3.5 : 2.5;
     ctx.strokeStyle = palette.cardBorder;
     ctx.shadowColor = 'transparent';
     ctx.stroke();
 
-    drawRivet(ctx, x + 16, y + 16, 7);
-    drawRivet(ctx, x + width - 16, y + 16, 7);
-    drawRivet(ctx, x + 16, y + height - 16, 7);
-    drawRivet(ctx, x + width - 16, y + height - 16, 7);
+    // 2. Image-Only Mode (when logo loaded)
+    if (logoData && logoData.canvas) {
+      const plateX = x + inset, plateY = y + inset;
+      const plateW = width - inset * 2, plateH = height - inset * 2;
 
-    const textX = x + width / 2;
-    const textY = y + height / 2;
+      ctx.save();
+      drawRoundedRect(ctx, plateX, plateY, plateW, plateH, innerRadius);
+      ctx.clip();
+
+      if (logoData.bgColor) {
+        ctx.fillStyle = logoData.bgColor;
+        ctx.fillRect(plateX, plateY, plateW, plateH);
+      }
+
+      const padX = plateW * (logoData.isSvg ? 0.01 : (isDedicated ? 0.055 : 0.045));
+      const padY = plateH * (logoData.isSvg ? 0.01 : (isDedicated ? 0.08 : 0.07));
+      const availW = Math.max(10, plateW - padX * 2);
+      const availH = Math.max(10, plateH - padY * 2);
+
+      const srcAspect = logoData.sw / logoData.sh;
+      let targetW = availW, targetH = targetW / srcAspect;
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = targetH * srcAspect;
+      }
+
+      if (!logoData.isSvg && logoData.nativeW > 0) {
+        const maxUpscale = isDedicated ? 2.2 : 2.0;
+        const maxW = logoData.nativeW * maxUpscale, maxH = logoData.nativeH * maxUpscale;
+        if (targetW > maxW || targetH > maxH) {
+          const clamp = Math.min(maxW / targetW, maxH / targetH);
+          targetW *= clamp;
+          targetH *= clamp;
+        }
+      }
+
+      const drawX = plateX + (plateW - targetW) / 2;
+      const drawY = plateY + (plateH - targetH) / 2;
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(logoData.canvas, logoData.sx, logoData.sy, logoData.sw, logoData.sh, drawX, drawY, targetW, targetH);
+
+      // Seamless 500-nit anti-glare calibration across both enamel plate and logo
+      if (logoData.bgColor && palette.logoPlateMultiply && palette.logoPlateMultiply.toLowerCase() !== '#ffffff') {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = palette.logoPlateMultiply;
+        ctx.fillRect(plateX, plateY, plateW, plateH);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.restore();
+
+      ctx.save();
+      drawRoundedRect(ctx, plateX, plateY, plateW, plateH, innerRadius);
+      ctx.lineWidth = isDedicated ? 2.5 : 1.5;
+      ctx.strokeStyle = palette.cardBorder;
+      ctx.stroke();
+      ctx.restore();
+
+      drawRivet(ctx, x + rivetOffset, y + rivetOffset, rivetRadius);
+      drawRivet(ctx, x + width - rivetOffset, y + rivetOffset, rivetRadius);
+      drawRivet(ctx, x + rivetOffset, y + height - rivetOffset, rivetRadius);
+      drawRivet(ctx, x + width - rivetOffset, y + height - rivetOffset, rivetRadius);
+      ctx.restore();
+      return;
+    }
+
+    // 3. Fallback Text Mode (only if logo is missing or failed to load)
+    if (isDedicated) {
+      drawRoundedRect(ctx, x + 12, y + 12, width - 24, height - 24, 12);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(180, 130, 40, 0.3)';
+      ctx.stroke();
+    }
+    const rOff = isDedicated ? 28 : 16, rRad = isDedicated ? 10 : 7;
+    drawRivet(ctx, x + rOff, y + rOff, rRad);
+    drawRivet(ctx, x + width - rOff, y + rOff, rRad);
+    drawRivet(ctx, x + rOff, y + height - rOff, rRad);
+    drawRivet(ctx, x + width - rOff, y + height - rOff, rRad);
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 24px "Cinzel", serif';
-
-    const goldGrad = createGoldGradient(ctx, x, y + 20, x, y + height - 20, palette.goldGradient);
-    ctx.fillStyle = goldGrad;
+    ctx.font = isDedicated ? '800 48px "Cinzel", serif' : '700 24px "Cinzel", serif';
+    ctx.fillStyle = createGoldGradient(ctx, x, y + (isDedicated ? 40 : 20), x, y + height - (isDedicated ? 40 : 20), palette.goldGradient);
     ctx.shadowColor = palette.textShadow;
-    ctx.shadowBlur = 3;
-    ctx.shadowOffsetX = 1;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = isDedicated ? 6 : 3;
+    ctx.shadowOffsetX = isDedicated ? 2 : 1;
+    ctx.shadowOffsetY = isDedicated ? 4 : 2;
 
-    const maxTextWidth = width - 48;
-    const words = String(sponsor.name).toUpperCase().split(' ');
-    let lines = [];
-    let currentLine = '';
-
+    const maxW = width - (isDedicated ? 120 : 48);
+    const words = String(sponsor.name || '').toUpperCase().split(' ').filter(Boolean);
+    let lines = [], cur = '';
     for (let w = 0; w < words.length; w++) {
-      const testLine = currentLine ? currentLine + ' ' + words[w] : words[w];
-      const metrics = ctx.measureText(testLine);
-      if (metrics.width > maxTextWidth && currentLine) {
-        lines.push(currentLine);
-        currentLine = words[w];
-      } else {
-        currentLine = testLine;
-      }
+      const test = cur ? cur + ' ' + words[w] : words[w];
+      if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = words[w]; }
+      else cur = test;
     }
-    if (currentLine) lines.push(currentLine);
-    if (lines.length > 3) lines = lines.slice(0, 3);
+    if (cur) lines.push(cur);
+    if (!isDedicated && lines.length > 3) lines = lines.slice(0, 3);
 
-    const lineHeight = 28;
-    const startY = textY - ((lines.length - 1) * lineHeight) / 2;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, textX, startY + idx * lineHeight);
-    });
-
+    const lh = isDedicated ? 58 : 28;
+    const sy = y + height / 2 - ((lines.length - 1) * lh) / 2;
+    lines.forEach((line, idx) => ctx.fillText(line, x + width / 2, sy + idx * lh));
     ctx.restore();
+  }
+
+  function drawHeaderSponsorCard(ctx, sponsor, logoData, x, y, width, height, palette) {
+    drawSponsorPlaque(ctx, sponsor, logoData, x, y, width, height, palette, 'header');
   }
 
 
@@ -341,7 +584,7 @@
     return truncated ? truncated + '…' : '';
   }
 
-  function drawHeader(ctx, board, boardIndex, palette, sponsorsList) {
+  function drawHeader(ctx, board, boardIndex, palette, sponsorsList, logoMap) {
     ctx.save();
 
     if (sponsorsList && sponsorsList.length > 0 && !board.isSponsorsBoard) {
@@ -350,11 +593,14 @@
         ? sponsorsList[(boardIndex * 2 + 1) % sponsorsList.length]
         : leftSponsor;
 
-      const plaqueW = 480;
-      const plaqueH = 150;
-      const plaqueY = 120;
-      drawHeaderSponsorCard(ctx, leftSponsor, 130, plaqueY, plaqueW, plaqueH, palette);
-      drawHeaderSponsorCard(ctx, rightSponsor, CANVAS_WIDTH - 130 - plaqueW, plaqueY, plaqueW, plaqueH, palette);
+      const leftLogo = leftSponsor && logoMap ? logoMap.get(resolveLogoUrl(leftSponsor.logo)) || null : null;
+      const rightLogo = rightSponsor && logoMap ? logoMap.get(resolveLogoUrl(rightSponsor.logo)) || null : null;
+
+      const plaqueW = 520;
+      const plaqueH = 176;
+      const plaqueY = 112;
+      drawHeaderSponsorCard(ctx, leftSponsor, leftLogo, 130, plaqueY, plaqueW, plaqueH, palette);
+      drawHeaderSponsorCard(ctx, rightSponsor, rightLogo, CANVAS_WIDTH - 130 - plaqueW, plaqueY, plaqueW, plaqueH, palette);
     }
 
     const centerX = CANVAS_WIDTH / 2;
@@ -625,100 +871,67 @@
   }
 
 
-  function drawDedicatedSponsorsBoard(ctx, board, palette) {
+  function buildSponsorRowCounts(count) {
+    if (count <= 0) return [];
+    if (count <= 3) return [count];
+    if (count === 4) return [2, 2];
+    if (count === 5) return [3, 2];
+    if (count === 6) return [3, 3];
+
+    const maxCols = count >= 9 ? 4 : 3;
+    const rows = Math.ceil(count / maxCols);
+    const counts = [];
+    let remaining = count;
+    for (let r = 0; r < rows; r++) {
+      const remainingRows = rows - r;
+      const c = Math.ceil(remaining / remainingRows);
+      counts.push(c);
+      remaining -= c;
+    }
+    return counts;
+  }
+
+  function drawDedicatedSponsorsBoard(ctx, board, palette, logoMap) {
     ctx.save();
 
     const stageTop = 380;
-    const stageBottom = 2050;
+    const stageBottom = 2040;
     const availableHeight = stageBottom - stageTop;
-    const stageLeft = 240;
-    const stageRight = CANVAS_WIDTH - 240;
+    const stageLeft = 180;
+    const stageRight = CANVAS_WIDTH - 180;
     const availableWidth = stageRight - stageLeft;
 
     const sponsors = board.items || [];
     const count = sponsors.length;
-    if (count === 0) return;
+    if (count === 0) {
+      ctx.restore();
+      return;
+    }
 
-    const cols = 2;
-    const rows = Math.ceil(count / cols);
-    const cardGapX = 80;
-    const cardGapY = 60;
-    const cardWidth = (availableWidth - (cols - 1) * cardGapX) / cols;
-    const cardHeight = Math.min((availableHeight - (rows - 1) * cardGapY) / rows, 520);
+    const rowCounts = buildSponsorRowCounts(count);
+    const rows = rowCounts.length;
+    const maxCols = Math.max(...rowCounts);
+    const cardGapX = maxCols >= 3 ? 68 : 84;
+    const cardGapY = rows >= 3 ? 52 : 68;
+    const cardWidth = Math.min((availableWidth - (maxCols - 1) * cardGapX) / maxCols, 1480);
+    const cardHeight = Math.min((availableHeight - (rows - 1) * cardGapY) / rows, 540);
 
     const totalGridH = rows * cardHeight + (rows - 1) * cardGapY;
     const startY = stageTop + (availableHeight - totalGridH) / 2;
 
-    sponsors.forEach((sp, idx) => {
-      const colIdx = idx % cols;
-      const rowIdx = Math.floor(idx / cols);
-      const cardX = stageLeft + colIdx * (cardWidth + cardGapX);
+    let sponsorIdx = 0;
+    rowCounts.forEach((colsInRow, rowIdx) => {
+      const rowWidth = colsInRow * cardWidth + (colsInRow - 1) * cardGapX;
+      const rowStartX = stageLeft + (availableWidth - rowWidth) / 2;
       const cardY = startY + rowIdx * (cardHeight + cardGapY);
 
-      ctx.save();
-
-      drawRoundedRect(ctx, cardX, cardY, cardWidth, cardHeight, 18);
-      const plaqueGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardHeight);
-      plaqueGrad.addColorStop(0, palette.cardBgStops[0]);
-      plaqueGrad.addColorStop(1, palette.cardBgStops[1]);
-      ctx.fillStyle = plaqueGrad;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 20;
-      ctx.shadowOffsetX = 3;
-      ctx.shadowOffsetY = 8;
-      ctx.fill();
-
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = palette.cardBorder;
-      ctx.shadowColor = 'transparent';
-      ctx.stroke();
-
-      drawRoundedRect(ctx, cardX + 12, cardY + 12, cardWidth - 24, cardHeight - 24, 12);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = 'rgba(180, 130, 40, 0.3)';
-      ctx.stroke();
-
-      drawRivet(ctx, cardX + 28, cardY + 28, 10);
-      drawRivet(ctx, cardX + cardWidth - 28, cardY + 28, 10);
-      drawRivet(ctx, cardX + 28, cardY + cardHeight - 28, 10);
-      drawRivet(ctx, cardX + cardWidth - 28, cardY + cardHeight - 28, 10);
-
-      const name = String(sp.name || '').toUpperCase();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 48px "Cinzel", serif';
-
-      const goldGrad = createGoldGradient(ctx, cardX, cardY + 40, cardX, cardY + cardHeight - 40, palette.goldGradient);
-      ctx.fillStyle = goldGrad;
-      ctx.shadowColor = palette.textShadow;
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetX = 2;
-      ctx.shadowOffsetY = 4;
-
-      const maxW = cardWidth - 120;
-      const words = name.split(' ');
-      let lines = [];
-      let currentLine = '';
-
-      for (let w = 0; w < words.length; w++) {
-        const testLine = currentLine ? currentLine + ' ' + words[w] : words[w];
-        if (ctx.measureText(testLine).width > maxW && currentLine) {
-          lines.push(currentLine);
-          currentLine = words[w];
-        } else {
-          currentLine = testLine;
-        }
+      for (let colIdx = 0; colIdx < colsInRow; colIdx++) {
+        const sp = sponsors[sponsorIdx++];
+        if (!sp) continue;
+        const cardX = rowStartX + colIdx * (cardWidth + cardGapX);
+        const logoData = logoMap ? logoMap.get(resolveLogoUrl(sp.logo)) || null : null;
+        drawSponsorPlaque(ctx, sp, logoData, cardX, cardY, cardWidth, cardHeight, palette, 'dedicated');
       }
-      if (currentLine) lines.push(currentLine);
-
-      const lineHeight = 58;
-      const textCenterY = cardY + cardHeight / 2;
-      const textStartY = textCenterY - ((lines.length - 1) * lineHeight) / 2;
-      lines.forEach((line, lIdx) => {
-        ctx.fillText(line, cardX + cardWidth / 2, textStartY + lIdx * lineHeight);
-      });
-
-      ctx.restore();
     });
 
     ctx.restore();
@@ -730,9 +943,22 @@
     const palette = PALETTES[paletteKey] || PALETTES.yealinkNight;
     const sponsorsList = options.sponsors || [];
 
-    if (document.fonts && document.fonts.ready) {
-      await document.fonts.ready;
+    // Preload sponsor logos needed for this board in parallel with fonts
+    let sponsorsToPreload = [];
+    if (board.isSponsorsBoard) {
+      sponsorsToPreload = board.items || [];
+    } else if (sponsorsList.length > 0) {
+      const leftSponsor = sponsorsList[(boardIndex * 2) % sponsorsList.length];
+      const rightSponsor = sponsorsList.length > 1
+        ? sponsorsList[(boardIndex * 2 + 1) % sponsorsList.length]
+        : leftSponsor;
+      sponsorsToPreload = [leftSponsor, rightSponsor].filter(Boolean);
     }
+
+    const [, logoMap] = await Promise.all([
+      (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve(),
+      preloadSponsorLogos(sponsorsToPreload)
+    ]);
 
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_WIDTH;
@@ -743,11 +969,11 @@
     drawProceduralTimberBackdrop(ctx, palette);
 
     // 2. Straight Header, Diamond Divider & Subline Title
-    drawHeader(ctx, board, boardIndex, palette, sponsorsList);
+    drawHeader(ctx, board, boardIndex, palette, sponsorsList, logoMap);
 
     // 3. Stage Content
     if (board.isSponsorsBoard) {
-      drawDedicatedSponsorsBoard(ctx, board, palette);
+      drawDedicatedSponsorsBoard(ctx, board, palette, logoMap);
     } else {
       drawStageRecords(ctx, board, palette);
     }
@@ -760,8 +986,19 @@
     let quality = initialQuality;
 
     function getBlob(fmt, q) {
-      return new Promise((resolve) => {
-        canvas.toBlob((b) => resolve(b), fmt, q);
+      return new Promise((resolve, reject) => {
+        try {
+          canvas.toBlob((b) => {
+            if (!b) reject(new Error('Canvas export returned empty image blob.'));
+            else resolve(b);
+          }, fmt, q);
+        } catch (err) {
+          if (err && err.name === 'SecurityError') {
+            reject(new Error('Browser blocked 4K export because local images were opened via file://. Run "npm start" or open via a web server (e.g. VS Code Live Server / GitHub Pages).'));
+          } else {
+            reject(err);
+          }
+        }
       });
     }
 

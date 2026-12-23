@@ -16,13 +16,10 @@
   let activeModalIndex = null;
 
   function getSponsorsList() {
-    const config = window.BOARD_CONFIG || {};
-    if (sheetsDataMap && sheetsDataMap['Sponsors'] && Array.isArray(sheetsDataMap['Sponsors'].items) && sheetsDataMap['Sponsors'].items.length > 0) {
-      return sheetsDataMap['Sponsors'].items.map(row => ({
-        name: row[0] || '',
-        logo: row[1] || ''
-      }));
+    if (window.BoardRenderer && typeof window.BoardRenderer.resolveSponsorsList === 'function') {
+      return window.BoardRenderer.resolveSponsorsList(sheetsDataMap);
     }
+    const config = window.BOARD_CONFIG || {};
     return (config.sponsors && config.sponsors.list) || [];
   }
 
@@ -389,6 +386,10 @@ USB SLIDESHOW SETUP INSTRUCTIONS:
       const cached = window.SheetsService.getCachedSheet(tab);
       if (cached) sheetsDataMap[tab.name] = cached;
     });
+    if (config.sponsors && config.sponsors.sheetGid) {
+      const cachedSponsors = window.SheetsService.getCachedSheet({ name: 'Sponsors', gid: config.sponsors.sheetGid });
+      if (cachedSponsors) sheetsDataMap['Sponsors'] = cachedSponsors;
+    }
 
     virtualBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
 

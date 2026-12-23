@@ -36,7 +36,21 @@ Engineered specifically for the clubroom's **Yealink MeetingDisplay TV (500 nits
 - **Live Google Sheets Synchronization**:
   Silently pulls fresh club records from the published Google Sheet with instant offline fallback to pre-bundled club records.
 - **Flanking Sponsor Plaques & Dedicated Showcase Board**:
-  Cycles club sponsors across the top header plaques of sequential boards and concludes with the dedicated full-screen *"OUR PROUD SPONSORS"* showcase board.
+  Cycles club sponsor logo plaques across the top header of sequential boards and concludes with the dedicated full-screen *"OUR PROUD SPONSORS"* showcase board (adaptive centered-row layout). Logos stored in `images/sponsors/` are automatically trimmed, mounted on seamless color-matched enamel plates, and anti-glare calibrated for the selected 500-nit profile.
+
+---
+
+## Managing Sponsor Logos
+
+Sponsor logo images live in `images/sponsors/` and are mapped by filename in the Google Sheet **`Sponsors`** tab (`Logo` column) as well as offline fallback config in `js/config.js`.
+
+- **Supported formats**: `.svg`, `.webp`, `.png`, `.jpg` / `.jpeg` (`.gif` and `.avif` also served locally).
+- **Recommended workflow**:
+  1. Place the logo file in `images/sponsors/` (e.g. `new-sponsor.png`).
+  2. Add a row to the `Sponsors` Google Sheet tab with the sponsor `Name` and `Logo` filename (`new-sponsor.png`).
+  3. Optionally mirror the entry in `BOARD_CONFIG.sponsors.list` and `BOARD_CONFIG.initialData.Sponsors` in `js/config.js` for instant offline loading.
+- **Image-only plaques**: When a logo loads, only the logo is displayed (no text name). If a logo file is missing or fails to load, the plaque falls back cleanly to engraved gold text.
+- **Local server requirement**: Because browsers restrict 4K `<canvas>` exports (`canvas.toBlob()`) for local image files opened via `file://`, always run via `npm start`, VS Code Live Server, or GitHub Pages when exporting boards.
 
 ---
 

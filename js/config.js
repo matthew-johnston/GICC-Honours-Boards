@@ -55,23 +55,27 @@ window.BOARD_CONFIG = {
     // Google Sheet tab GID for Sponsors
     sheetGid: '1088855600',
 
-    // Club Sponsors Directory (populated directly from the Google Sheet)
+    // Club Sponsors Directory (matches the Google Sheet Sponsors tab; logo files live in images/sponsors/)
     list: [
       {
         name: 'Moyles FreshChoice Green Island',
-        logo: ''
+        logo: 'moyles.svg'
       },
       {
         name: 'Team Robinson The Collective Realty',
-        logo: ''
+        logo: 'team-robinson.jpg'
       },
       {
         name: 'Wright Plumbing and Drainage',
-        logo: ''
+        logo: 'wright-plumbing.webp'
       },
       {
         name: 'Village Green Cafe and Bar',
-        logo: ''
+        logo: 'village-green.jpg'
+      },
+      {
+        name: "Larson's Pharmacy",
+        logo: 'larsons-pharmacy.jpg'
       }
     ]
   },
@@ -130,19 +134,23 @@ window.BOARD_CONFIG = {
     "items": [
       [
         "Moyles FreshChoice Green Island",
-        ""
+        "moyles.svg"
       ],
       [
         "Team Robinson The Collective Realty",
-        ""
+        "team-robinson.jpg"
       ],
       [
         "Wright Plumbing and Drainage",
-        ""
+        "wright-plumbing.webp"
       ],
       [
         "Village Green Cafe and Bar",
-        ""
+        "village-green.jpg"
+      ],
+      [
+        "Larson's Pharmacy",
+        "larsons-pharmacy.jpg"
       ]
     ]
   },
