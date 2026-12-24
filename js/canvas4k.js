@@ -149,23 +149,6 @@
     ctx.closePath();
   }
 
-  function drawRivet(ctx, cx, cy, radius = 9) {
-    ctx.save();
-    const grad = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, 1, cx, cy, radius);
-    grad.addColorStop(0, '#ebd493');
-    grad.addColorStop(0.5, '#b07e22');
-    grad.addColorStop(1, '#3a1f04');
-    ctx.fillStyle = grad;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetX = 1;
-    ctx.shadowOffsetY = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
   function drawProceduralTimberBackdrop(ctx, palette) {
     ctx.save();
 
@@ -439,13 +422,11 @@
     ctx.save();
 
     const isDedicated = variant === 'dedicated';
-    const outerRadius = isDedicated ? 20 : 14;
-    const inset = isDedicated ? 42 : 22;
-    const innerRadius = isDedicated ? 10 : 8;
-    const rivetOffset = isDedicated ? 22 : 12;
-    const rivetRadius = isDedicated ? 9.5 : 5;
+    const outerRadius = isDedicated ? 18 : 12;
+    const inset = isDedicated ? 14 : 8;
+    const innerRadius = isDedicated ? 8 : 6;
 
-    // 1. Outer Mahogany & Gold-Bordered Plaque
+    // 1. Outer Gold-Bordered Plaque Frame
     drawRoundedRect(ctx, x, y, width, height, outerRadius);
     const cardGrad = ctx.createLinearGradient(x, y, x, y + height);
     cardGrad.addColorStop(0, palette.cardBgStops[0]);
@@ -476,8 +457,8 @@
         ctx.fillRect(plateX, plateY, plateW, plateH);
       }
 
-      const padX = plateW * (logoData.isSvg ? 0.01 : (isDedicated ? 0.055 : 0.045));
-      const padY = plateH * (logoData.isSvg ? 0.01 : (isDedicated ? 0.08 : 0.07));
+      const padX = plateW * (logoData.isSvg ? 0 : 0.03);
+      const padY = plateH * (logoData.isSvg ? 0 : 0.045);
       const availW = Math.max(10, plateW - padX * 2);
       const availH = Math.max(10, plateH - padY * 2);
 
@@ -489,7 +470,7 @@
       }
 
       if (!logoData.isSvg && logoData.nativeW > 0) {
-        const maxUpscale = isDedicated ? 2.2 : 2.0;
+        const maxUpscale = isDedicated ? 2.45 : 2.0;
         const maxW = logoData.nativeW * maxUpscale, maxH = logoData.nativeH * maxUpscale;
         if (targetW > maxW || targetH > maxH) {
           const clamp = Math.min(maxW / targetW, maxH / targetH);
@@ -521,10 +502,6 @@
       ctx.stroke();
       ctx.restore();
 
-      drawRivet(ctx, x + rivetOffset, y + rivetOffset, rivetRadius);
-      drawRivet(ctx, x + width - rivetOffset, y + rivetOffset, rivetRadius);
-      drawRivet(ctx, x + rivetOffset, y + height - rivetOffset, rivetRadius);
-      drawRivet(ctx, x + width - rivetOffset, y + height - rivetOffset, rivetRadius);
       ctx.restore();
       return;
     }
@@ -536,11 +513,6 @@
       ctx.strokeStyle = 'rgba(180, 130, 40, 0.3)';
       ctx.stroke();
     }
-    const rOff = isDedicated ? 28 : 16, rRad = isDedicated ? 10 : 7;
-    drawRivet(ctx, x + rOff, y + rOff, rRad);
-    drawRivet(ctx, x + width - rOff, y + rOff, rRad);
-    drawRivet(ctx, x + rOff, y + height - rOff, rRad);
-    drawRivet(ctx, x + width - rOff, y + height - rOff, rRad);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -596,11 +568,11 @@
       const leftLogo = leftSponsor && logoMap ? logoMap.get(resolveLogoUrl(leftSponsor.logo)) || null : null;
       const rightLogo = rightSponsor && logoMap ? logoMap.get(resolveLogoUrl(rightSponsor.logo)) || null : null;
 
-      const plaqueW = 520;
-      const plaqueH = 176;
-      const plaqueY = 112;
-      drawHeaderSponsorCard(ctx, leftSponsor, leftLogo, 130, plaqueY, plaqueW, plaqueH, palette);
-      drawHeaderSponsorCard(ctx, rightSponsor, rightLogo, CANVAS_WIDTH - 130 - plaqueW, plaqueY, plaqueW, plaqueH, palette);
+      const plaqueW = 556;
+      const plaqueH = 188;
+      const plaqueY = 106;
+      drawHeaderSponsorCard(ctx, leftSponsor, leftLogo, 124, plaqueY, plaqueW, plaqueH, palette);
+      drawHeaderSponsorCard(ctx, rightSponsor, rightLogo, CANVAS_WIDTH - 124 - plaqueW, plaqueY, plaqueW, plaqueH, palette);
     }
 
     const centerX = CANVAS_WIDTH / 2;
@@ -894,11 +866,11 @@
   function drawDedicatedSponsorsBoard(ctx, board, palette, logoMap) {
     ctx.save();
 
-    const stageTop = 380;
-    const stageBottom = 2040;
+    const stageTop = 370;
+    const stageBottom = 2050;
     const availableHeight = stageBottom - stageTop;
-    const stageLeft = 180;
-    const stageRight = CANVAS_WIDTH - 180;
+    const stageLeft = 140;
+    const stageRight = CANVAS_WIDTH - 140;
     const availableWidth = stageRight - stageLeft;
 
     const sponsors = board.items || [];
@@ -911,10 +883,10 @@
     const rowCounts = buildSponsorRowCounts(count);
     const rows = rowCounts.length;
     const maxCols = Math.max(...rowCounts);
-    const cardGapX = maxCols >= 3 ? 68 : 84;
-    const cardGapY = rows >= 3 ? 52 : 68;
-    const cardWidth = Math.min((availableWidth - (maxCols - 1) * cardGapX) / maxCols, 1480);
-    const cardHeight = Math.min((availableHeight - (rows - 1) * cardGapY) / rows, 540);
+    const cardGapX = maxCols >= 3 ? 56 : 76;
+    const cardGapY = rows >= 3 ? 48 : 56;
+    const cardWidth = Math.min((availableWidth - (maxCols - 1) * cardGapX) / maxCols, 1540);
+    const cardHeight = Math.min((availableHeight - (rows - 1) * cardGapY) / rows, 580);
 
     const totalGridH = rows * cardHeight + (rows - 1) * cardGapY;
     const startY = stageTop + (availableHeight - totalGridH) / 2;

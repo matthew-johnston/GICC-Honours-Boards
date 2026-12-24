@@ -10,6 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="css/styles.css">
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search).get('preview');
+      if (p !== null && p.toLowerCase() !== 'false' && p !== '0') {
+        document.documentElement.classList.add('preview-mode');
+      }
+    })();
+  </script>
 </head>
 <body class="studio-body">
 
@@ -50,6 +58,11 @@
       </div>
 
       <!-- Primary Download Actions -->
+      <button type="button" class="studio-btn btn-secondary" id="btn-preview-mode" title="Open full-screen slideshow preview (?preview)">
+        <span class="btn-icon">▶</span>
+        <span class="btn-label">Preview</span>
+      </button>
+
       <button type="button" class="studio-btn btn-primary" id="btn-download-all-zip" title="Download all boards packaged in a single USB-ready ZIP">
         <span class="btn-icon">📦</span>
         <span class="btn-label">Download All (ZIP)</span>
@@ -153,6 +166,23 @@
       </header>
       <div class="modal-canvas-stage" id="modal-stage">
         <!-- Canvas injected here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Slideshow Preview Mode (?preview) -->
+  <div id="preview-slideshow" class="preview-slideshow hud-hidden" aria-label="Honours Board Slideshow Preview" style="display: none;">
+    <img id="preview-slide-a" class="preview-slide-img" alt="">
+    <img id="preview-slide-b" class="preview-slide-img" alt="">
+    <div id="preview-loading" class="preview-loading">Preparing 4K Slideshow...</div>
+    <div id="preview-hud" class="preview-hud">
+      <span id="preview-hud-label" class="preview-hud-label">01 / 10 • Loading...</span>
+      <div class="preview-hud-controls">
+        <button type="button" class="preview-hud-btn" id="preview-prev" title="Previous Board (←)">◀</button>
+        <button type="button" class="preview-hud-btn" id="preview-toggle-pause" title="Pause / Resume (Space)">⏸</button>
+        <button type="button" class="preview-hud-btn" id="preview-next" title="Next Board (→)">▶</button>
+        <button type="button" class="preview-hud-btn" id="preview-fullscreen" title="Fullscreen (F)">⛶</button>
+        <button type="button" class="preview-hud-btn preview-exit-btn" id="preview-exit" title="Exit Preview (Esc)">Exit</button>
       </div>
     </div>
   </div>

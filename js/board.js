@@ -185,10 +185,6 @@
 
     return `
       <div class="sponsor-plaque-card">
-        <span class="plaque-rivet rivet-tl" aria-hidden="true"></span>
-        <span class="plaque-rivet rivet-tr" aria-hidden="true"></span>
-        <span class="plaque-rivet rivet-bl" aria-hidden="true"></span>
-        <span class="plaque-rivet rivet-br" aria-hidden="true"></span>
         ${contentHtml}
       </div>
     `;

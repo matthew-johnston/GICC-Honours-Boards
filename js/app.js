@@ -14,6 +14,20 @@
   let currentFormat = 'image/jpeg';
   let isRendering = false;
   let activeModalIndex = null;
+  let studioRenderedOnce = false;
+  let renderedPreset = null;
+
+  // Slideshow Preview Mode (?preview) state
+  let isPreviewMode = false;
+  let previewSlides = []; // array of { url, title, categoryName }
+  let previewIndex = 0;
+  let previewActiveLayer = 'a';
+  let previewPaused = false;
+  let previewIntervalMs = 15000;
+  let previewTimer = null;
+  let previewSyncTimer = null;
+  let previewHudTimer = null;
+  let previewRunId = 0;
 
   function getSponsorsList() {
     if (window.BoardRenderer && typeof window.BoardRenderer.resolveSponsorsList === 'function') {
@@ -148,6 +162,8 @@
 
     setProgress(false);
     if (statusText) statusText.textContent = `All ${virtualBoards.length} 4K Boards Rendered & Verified (<5MB)`;
+    renderedPreset = currentPreset;
+    studioRenderedOnce = true;
     isRendering = false;
   }
 
@@ -292,13 +308,317 @@ USB SLIDESHOW SETUP INSTRUCTIONS:
       sheetsDataMap = freshMap;
       virtualBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
       if (badge) badge.textContent = `Synced with Google Sheets (${new Date().toLocaleTimeString()})`;
-      await renderAll4KBoards();
+      if (!isPreviewMode) await renderAll4KBoards();
     } catch (err) {
       console.warn('Sheets sync error:', err);
       if (badge) badge.textContent = 'Using Bundled Offline Data (Sync Failed)';
     } finally {
       if (btn) btn.disabled = false;
       if (label) label.textContent = 'Sync Sheets';
+    }
+  }
+
+  function parsePreviewParams() {
+    const config = window.BOARD_CONFIG || {};
+    const params = new URLSearchParams(window.location.search);
+    const rawPreview = params.get('preview');
+    const enabled = rawPreview !== null && rawPreview.toLowerCase() !== 'false' && rawPreview !== '0';
+
+    let intervalMs = config.rotationIntervalMs || 15000;
+    const candidates = [rawPreview, params.get('speed'), params.get('interval')];
+    for (const c of candidates) {
+      if (c !== null && /^\d+(\.\d+)?$/.test(c.trim())) {
+        const secs = parseFloat(c.trim());
+        if (secs >= 2) {
+          intervalMs = Math.round(secs * 1000);
+          break;
+        }
+      }
+    }
+
+    const reqPreset = params.get('preset');
+    const preset = (reqPreset && window.Canvas4K && window.Canvas4K.PALETTES[reqPreset])
+      ? reqPreset
+      : currentPreset;
+
+    return { enabled, intervalMs, preset };
+  }
+
+  function revokeSlideUrls(slides) {
+    if (!Array.isArray(slides)) return;
+    slides.forEach(s => {
+      if (s && s.url && s.owned) {
+        try { URL.revokeObjectURL(s.url); } catch (e) {}
+      }
+    });
+  }
+
+  function clearPreviewTimers() {
+    if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
+    if (previewSyncTimer) { clearInterval(previewSyncTimer); previewSyncTimer = null; }
+    if (previewHudTimer) { clearTimeout(previewHudTimer); previewHudTimer = null; }
+  }
+
+  function updatePreviewHudLabel() {
+    const label = document.getElementById('preview-hud-label');
+    if (!label) return;
+    const total = virtualBoards.length || previewSlides.length || 0;
+    const slide = previewSlides[previewIndex];
+    const pad = (n) => String(n).padStart(total >= 100 ? 3 : 2, '0');
+    const title = slide ? slide.title : 'Loading...';
+    const pausedTag = previewPaused ? ' • Paused' : '';
+    label.textContent = `${pad(previewIndex + 1)} / ${pad(total)} • ${title}${pausedTag}`;
+  }
+
+  function showPreviewHud() {
+    const stage = document.getElementById('preview-slideshow');
+    if (!stage || !isPreviewMode) return;
+    stage.classList.remove('hud-hidden');
+    if (previewHudTimer) clearTimeout(previewHudTimer);
+    previewHudTimer = setTimeout(() => {
+      if (isPreviewMode) stage.classList.add('hud-hidden');
+    }, 2500);
+  }
+
+  function showPreviewSlide(index, immediate = false) {
+    if (!isPreviewMode || previewSlides.length === 0) return;
+    const total = previewSlides.length;
+    const targetIdx = ((index % total) + total) % total;
+    const slide = previewSlides[targetIdx];
+    if (!slide || !slide.url) return;
+
+    const imgA = document.getElementById('preview-slide-a');
+    const imgB = document.getElementById('preview-slide-b');
+    const loading = document.getElementById('preview-loading');
+    if (!imgA || !imgB) return;
+
+    const nextLayer = immediate ? 'a' : (previewActiveLayer === 'a' ? 'b' : 'a');
+    const incoming = nextLayer === 'a' ? imgA : imgB;
+    const outgoing = nextLayer === 'a' ? imgB : imgA;
+
+    incoming.alt = slide.title || '';
+    if (incoming.src !== slide.url) incoming.src = slide.url;
+
+    if (immediate) {
+      incoming.style.transition = 'none';
+      incoming.classList.add('is-active');
+      outgoing.classList.remove('is-active');
+      void incoming.offsetWidth;
+      incoming.style.transition = '';
+    } else {
+      incoming.classList.add('is-active');
+      outgoing.classList.remove('is-active');
+    }
+
+    previewActiveLayer = nextLayer;
+    previewIndex = targetIdx;
+    if (loading) loading.style.display = 'none';
+    updatePreviewHudLabel();
+  }
+
+  function stepPreviewSlide(delta) {
+    if (!isPreviewMode || previewSlides.length === 0) return;
+    const readyIndices = [];
+    for (let i = 0; i < previewSlides.length; i++) {
+      if (previewSlides[i] && previewSlides[i].url) readyIndices.push(i);
+    }
+    if (readyIndices.length === 0) return;
+    const pos = Math.max(0, readyIndices.indexOf(previewIndex));
+    const nextIdx = readyIndices[(pos + delta + readyIndices.length) % readyIndices.length];
+    showPreviewSlide(nextIdx);
+    if (!previewPaused) restartPreviewTimer();
+  }
+
+  function restartPreviewTimer() {
+    if (previewTimer) clearInterval(previewTimer);
+    if (previewPaused || !isPreviewMode) return;
+    previewTimer = setInterval(() => stepPreviewSlide(1), previewIntervalMs);
+  }
+
+  function togglePreviewPause() {
+    previewPaused = !previewPaused;
+    const btn = document.getElementById('preview-toggle-pause');
+    if (btn) btn.textContent = previewPaused ? '▶' : '⏸';
+    if (previewPaused && previewTimer) { clearInterval(previewTimer); previewTimer = null; }
+    else restartPreviewTimer();
+    updatePreviewHudLabel();
+    showPreviewHud();
+  }
+
+  function togglePreviewFullscreen() {
+    if (!document.fullscreenElement) {
+      const stage = document.getElementById('preview-slideshow') || document.documentElement;
+      if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    showPreviewHud();
+  }
+
+  function formatBoardTitle(board) {
+    return board.totalPages > 1
+      ? `${board.categoryName} (Page ${board.pageNumber} of ${board.totalPages})`
+      : board.categoryName;
+  }
+
+  async function buildPreviewSlide(board, index, preset, sponsorsList, reuseRendered) {
+    const existing = reuseRendered ? renderedCanvases[index] : null;
+    if (existing && existing.blob) {
+      return {
+        url: URL.createObjectURL(existing.blob),
+        owned: true,
+        title: formatBoardTitle(board),
+        categoryName: board.categoryName
+      };
+    }
+
+    const canvas = await window.Canvas4K.renderBoardTo4KCanvas(board, index, {
+      palette: preset,
+      sponsors: sponsorsList
+    });
+    const blobInfo = await window.Canvas4K.exportCanvasBlob(canvas, currentFormat, 0.94);
+    return {
+      url: URL.createObjectURL(blobInfo.blob),
+      owned: true,
+      title: formatBoardTitle(board),
+      categoryName: board.categoryName
+    };
+  }
+
+  async function refreshPreviewSlidesInBackground(runId) {
+    const config = window.BOARD_CONFIG || {};
+    try {
+      const freshMap = await window.SheetsService.fetchAllSheets();
+      if (runId !== previewRunId || !isPreviewMode) return;
+      sheetsDataMap = freshMap;
+      const freshBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
+      const sponsorsList = getSponsorsList();
+      const nextSlides = [];
+
+      for (let i = 0; i < freshBoards.length; i++) {
+        if (runId !== previewRunId || !isPreviewMode) {
+          revokeSlideUrls(nextSlides);
+          return;
+        }
+        nextSlides.push(await buildPreviewSlide(freshBoards[i], i, currentPreset, sponsorsList, false));
+        await new Promise(r => setTimeout(r, 30));
+      }
+
+      const oldSlides = previewSlides;
+      virtualBoards = freshBoards;
+      previewSlides = nextSlides;
+      if (previewIndex >= previewSlides.length) previewIndex = 0;
+      showPreviewSlide(previewIndex, true);
+      setTimeout(() => revokeSlideUrls(oldSlides), 1000);
+    } catch (err) {
+      console.warn('[GICC Preview] Background refresh failed; continuing with existing slides:', err);
+    }
+  }
+
+  async function startPreviewMode(options = {}) {
+    const runId = ++previewRunId;
+    clearPreviewTimers();
+    closeModal();
+
+    const config = window.BOARD_CONFIG || {};
+    const parsed = parsePreviewParams();
+    previewIntervalMs = options.intervalMs || parsed.intervalMs || config.rotationIntervalMs || 15000;
+    if (options.preset && window.Canvas4K.PALETTES[options.preset]) {
+      currentPreset = options.preset;
+    } else if (options.fromUrl) {
+      currentPreset = parsed.preset;
+    }
+
+    const presetSelect = document.getElementById('select-preset');
+    if (presetSelect) presetSelect.value = currentPreset;
+
+    isPreviewMode = true;
+    previewPaused = false;
+    previewIndex = 0;
+    previewActiveLayer = 'a';
+    document.documentElement.classList.add('preview-mode');
+
+    if (options.updateUrl) {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('preview')) url.searchParams.set('preview', '');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+
+    const stage = document.getElementById('preview-slideshow');
+    const loading = document.getElementById('preview-loading');
+    const pauseBtn = document.getElementById('preview-toggle-pause');
+    if (stage) stage.classList.add('hud-hidden');
+    if (loading) loading.style.display = 'flex';
+    if (pauseBtn) pauseBtn.textContent = '⏸';
+
+    const oldSlides = previewSlides;
+    previewSlides = new Array(virtualBoards.length);
+    revokeSlideUrls(oldSlides);
+
+    const sponsorsList = getSponsorsList();
+    const canReuse = studioRenderedOnce && renderedPreset === currentPreset;
+
+    if (virtualBoards.length > 0) {
+      // Render & show Slide 1 immediately so the slideshow starts with minimal delay
+      const firstSlide = await buildPreviewSlide(virtualBoards[0], 0, currentPreset, sponsorsList, canReuse);
+      if (runId !== previewRunId || !isPreviewMode) {
+        revokeSlideUrls([firstSlide]);
+        return;
+      }
+      previewSlides[0] = firstSlide;
+      showPreviewSlide(0, true);
+      restartPreviewTimer();
+
+      // Render remaining slides sequentially in the background well before the first transition
+      for (let i = 1; i < virtualBoards.length; i++) {
+        if (runId !== previewRunId || !isPreviewMode) return;
+        const slide = await buildPreviewSlide(virtualBoards[i], i, currentPreset, sponsorsList, canReuse);
+        if (runId !== previewRunId || !isPreviewMode) {
+          revokeSlideUrls([slide]);
+          return;
+        }
+        previewSlides[i] = slide;
+        await new Promise(r => setTimeout(r, 25));
+      }
+    }
+
+    if (runId !== previewRunId || !isPreviewMode) return;
+
+    // Silent background refresh matching configured interval (10 min default)
+    if (options.fromUrl) {
+      refreshPreviewSlidesInBackground(runId);
+    }
+    previewSyncTimer = setInterval(() => {
+      if (runId === previewRunId && isPreviewMode) {
+        refreshPreviewSlidesInBackground(runId);
+      }
+    }, config.backgroundSyncIntervalMs || 600000);
+  }
+
+  async function exitPreviewMode() {
+    if (!isPreviewMode) return;
+    previewRunId++;
+    clearPreviewTimers();
+    isPreviewMode = false;
+    previewPaused = false;
+
+    const oldSlides = previewSlides;
+    previewSlides = [];
+    setTimeout(() => revokeSlideUrls(oldSlides), 100);
+
+    document.documentElement.classList.remove('preview-mode');
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('preview')) {
+      url.searchParams.delete('preview');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+
+    if (!studioRenderedOnce) {
+      await renderAll4KBoards();
     }
   }
 
@@ -322,6 +642,11 @@ USB SLIDESHOW SETUP INSTRUCTIONS:
     }
 
     // Download buttons
+    const btnPreview = document.getElementById('btn-preview-mode');
+    if (btnPreview) {
+      btnPreview.addEventListener('click', () => startPreviewMode({ updateUrl: true, preset: currentPreset }));
+    }
+
     const btnZip = document.getElementById('btn-download-all-zip');
     if (btnZip) btnZip.addEventListener('click', downloadAllZip);
 
@@ -349,7 +674,56 @@ USB SLIDESHOW SETUP INSTRUCTIONS:
       });
     }
 
+    // Preview slideshow controls
+    const previewStage = document.getElementById('preview-slideshow');
+    if (previewStage) {
+      previewStage.addEventListener('mousemove', showPreviewHud);
+      previewStage.addEventListener('touchstart', showPreviewHud, { passive: true });
+      previewStage.addEventListener('dblclick', (e) => {
+        if (!e.target.closest('.preview-hud')) togglePreviewFullscreen();
+      });
+    }
+
+    const previewPrev = document.getElementById('preview-prev');
+    if (previewPrev) previewPrev.addEventListener('click', () => { stepPreviewSlide(-1); showPreviewHud(); });
+
+    const previewNext = document.getElementById('preview-next');
+    if (previewNext) previewNext.addEventListener('click', () => { stepPreviewSlide(1); showPreviewHud(); });
+
+    const previewPauseBtn = document.getElementById('preview-toggle-pause');
+    if (previewPauseBtn) previewPauseBtn.addEventListener('click', togglePreviewPause);
+
+    const previewFsBtn = document.getElementById('preview-fullscreen');
+    if (previewFsBtn) previewFsBtn.addEventListener('click', togglePreviewFullscreen);
+
+    const previewExitBtn = document.getElementById('preview-exit');
+    if (previewExitBtn) previewExitBtn.addEventListener('click', exitPreviewMode);
+
     document.addEventListener('keydown', (e) => {
+      if (isPreviewMode) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          stepPreviewSlide(1);
+          showPreviewHud();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          stepPreviewSlide(-1);
+          showPreviewHud();
+        } else if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          togglePreviewPause();
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          togglePreviewFullscreen();
+        } else if (e.key === 'Escape') {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          } else {
+            exitPreviewMode();
+          }
+        }
+        return;
+      }
       if (e.key === 'Escape') closeModal();
     });
 
@@ -393,7 +767,14 @@ USB SLIDESHOW SETUP INSTRUCTIONS:
 
     virtualBoards = window.BoardRenderer.buildVirtualBoards(sheetsDataMap);
 
-    // Initial render
+    // Check for ?preview query parameter (full-screen slideshow mode)
+    const previewCfg = parsePreviewParams();
+    if (previewCfg.enabled) {
+      await startPreviewMode({ fromUrl: true, intervalMs: previewCfg.intervalMs, preset: previewCfg.preset });
+      return;
+    }
+
+    // Initial studio render
     await renderAll4KBoards();
 
     // Silently attempt live Google Sheets update in background

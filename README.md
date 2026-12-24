@@ -29,10 +29,15 @@ Engineered specifically for the clubroom's **Yealink MeetingDisplay TV (500 nits
   - `08_GICC_Bowling_Records_Page_2_of_2.jpg`
   - `09_GICC_Bowling_Special_Milestones.jpg`
   - `10_GICC_Our_Proud_Sponsors.jpg`
-- **One-Click USB Download**:
+- **One-Click USB Download & Preview Slideshow**:
   - **Download All (ZIP)**: Packages all 4K boards plus a setup readme into a single archive ready to extract onto a USB key.
   - **Download All (Files)**: Triggers sequential individual browser downloads.
   - **Single Board Download & 4K Inspector**: Inspect any board in high resolution and download individual boards on demand.
+  - **Full-Screen Slideshow Preview (`?preview`)**: Preview all 4K boards in full-screen slideshow mode using the default rotation interval (`15s` per board). Supports optional query parameters:
+    - `?preview` / `?preview=true` — starts slideshow at default `15s` (`BOARD_CONFIG.rotationIntervalMs`).
+    - `?preview=10` (or `?speed=10`) — custom transition interval in seconds (minimum `2s`).
+    - `?preset=yealinkNight|yealinkExtraDim|daylight` — selects the 500-nit colour profile.
+    - Controls: auto-hiding HUD on mouse move, `←` / `→` (prev/next), `Space` (pause/play), `F` or double-click (fullscreen), `Esc` (exit).
 - **Live Google Sheets Synchronization**:
   Silently pulls fresh club records from the published Google Sheet with instant offline fallback to pre-bundled club records.
 - **Flanking Sponsor Plaques & Dedicated Showcase Board**:
